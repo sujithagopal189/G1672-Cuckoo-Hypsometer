@@ -52,11 +52,32 @@
     level = levels[currentLevel - 1];
     tubes.length = 0;
     valveJammed = false;
-    const positions = level.tubeCount === 3 ? [294, 383, 472] : [326, 432];
     for (let i = 0; i < level.tubeCount; i += 1) {
+      const staggered = level.tubeCount === 3;
+      const columns = staggered
+        ? [
+          { x: 300, top: 210, bottom: 432, width: 38 },
+          { x: 381, top: 180, bottom: 288, width: 38 },
+          { x: 462, top: 210, bottom: 432, width: 38 }
+        ]
+        : [
+          { x: 326, top: 198, bottom: 432, width: 45 },
+          { x: 432, top: 198, bottom: 432, width: 45 }
+        ];
+      const column = columns[i];
+      const flowRates = staggered ? [0.86, 0.62, 1.12] : [1, 1];
+      const heatResponses = staggered ? [0.92, 0.72, 1.14] : [1, 1];
+      const coolingRates = staggered ? [0.22, 0.13, 0.32] : [0.3, 0.3];
       tubes.push({
         name: String.fromCharCode(65 + i),
-        x: positions[i],
+        x: column.x,
+        top: column.top,
+        bottom: column.bottom,
+        width: column.width,
+        flowRate: flowRates[i],
+        heatResponse: heatResponses[i],
+        coolingRate: coolingRates[i],
+        viscosity: staggered ? ["SLOW", "THICK", "QUICK"][i] : "",
         target: level.targetHeight,
         level: 0.04,
         heat: 0,
@@ -253,9 +274,9 @@
     ctx.strokeRect(290, 183, 220, 291);
 
     tubes.forEach((tube) => {
-      const top = 198;
-      const bottom = 432;
-      const tubeWidth = 45;
+      const top = tube.top;
+      const bottom = tube.bottom;
+      const tubeWidth = tube.width;
       const liquidHeight = (bottom - top) * tube.level;
 
       ctx.fillStyle = "#1b1712";
@@ -359,7 +380,12 @@
       ctx.fillStyle = "#e9c987";
       ctx.font = "bold 12px Georgia";
       ctx.textAlign = "center";
-      ctx.fillText(`NODE ${tube.name}`, tube.x + tubeWidth / 2, 188);
+      ctx.fillText(`NODE ${tube.name}`, tube.x + tubeWidth / 2, top - 10);
+      if (tube.viscosity) {
+        ctx.fillStyle = "#d1b78a";
+        ctx.font = "8px Georgia";
+        ctx.fillText(tube.viscosity, tube.x + tubeWidth / 2, top - 1);
+      }
 
       ctx.fillStyle = "#704626";
       ctx.fillRect(tube.x - 10, bottom + 7, tubeWidth + 20, 27);
@@ -374,7 +400,8 @@
       ctx.shadowBlur = tube.held ? 20 : 6;
       ctx.fillStyle = tube.held ? "#ffc05a" : "#a84d24";
       ctx.beginPath();
-      ctx.ellipse(tube.x + tubeWidth / 2, 505, 24, 8, 0, 0, Math.PI * 2);
+      tube.burnerY = bottom + 73;
+      ctx.ellipse(tube.x + tubeWidth / 2, tube.burnerY, 20, 7, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     });
@@ -401,7 +428,7 @@
   }
 
   function drawGauge() {
-    const x = 400;
+    const x = currentLevel >= 3 ? 200 : 400;
     const y = 321;
     const radius = 30;
     ctx.fillStyle = "#26180f";
@@ -624,19 +651,19 @@
     }
     const heating = tubes.some((tube) => tube.held);
     tubes.forEach((tube) => {
-      tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? level.heatRate : -0.3) * delta));
+      tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? level.heatRate * tube.heatResponse : -tube.coolingRate) * delta));
       if (tube.held) {
         tube.soundTimer += delta;
         if (tube.soundTimer >= 0.3) {
           tube.soundTimer = 0;
           playTone(210 + tube.heat * 260, 0.12, "sine", 0.028, 160 + tube.heat * 440);
         }
-        tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
+        tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * tube.flowRate * delta);
         pressure = Math.min(100, pressure + (6 + tube.heat * 10) * level.pressureSensitivity * delta);
         if (Math.random() < delta * 24) {
           sparks.push({
             x: tube.x + 22 + (Math.random() - 0.5) * 28,
-            y: 510,
+            y: tube.burnerY || tube.bottom + 73,
             vx: (Math.random() - 0.5) * 42,
             vy: -42 - Math.random() * 65,
             radius: 1 + Math.random() * 2,
@@ -647,7 +674,7 @@
         if (Math.random() < delta * (5 + tube.heat * 12)) {
           bubbles.push({
             x: tube.x + 7 + Math.random() * 31,
-            y: 424 - tube.level * 232,
+            y: tube.bottom - tube.level * (tube.bottom - tube.top),
             radius: 1.5 + Math.random() * 3,
             speed: 20 + Math.random() * 38,
             life: 0.7 + Math.random() * 0.6
@@ -655,7 +682,7 @@
         }
       } else {
         tube.soundTimer = 0;
-        tube.level = Math.max(0.04, tube.level - 0.012 * delta);
+        tube.level = Math.max(0.04, tube.level - 0.012 * tube.coolingRate / 0.3 * delta);
       }
     });
     if (!heating) pressure = Math.max(0, pressure - 5 * delta);
@@ -761,7 +788,7 @@
     ctx.fillStyle = "#f0d7a8";
     ctx.textAlign = "center";
     ctx.font = "12px Georgia";
-    ctx.fillText("HOLD 1 / 2 TO HEAT   ·   SPACE OR CLICK TO CHIME   ·   R TO VENT", 400, 575);
+    ctx.fillText(`HOLD 1-${tubes.length} TO HEAT   ·   SPACE OR CLICK TO CHIME   ·   R TO VENT`, 400, 575);
 
     if (state === State.LEVEL_COMPLETE || state === State.GAME_OVER) {
       ctx.fillStyle = "rgba(17, 11, 8, .78)";
@@ -835,6 +862,14 @@
       addPopup("MISTIMED · +20", 400, 273, "#f3bb70");
       if (pressure >= 100) triggerGlassBreak();
       return;
+    }
+
+    function getBurnerIndex(x, y) {
+      return tubes.findIndex((tube) => {
+        const burnerY = tube.bottom + 73;
+        return x >= tube.x - 10 && x <= tube.x + tube.width + 10 &&
+          y >= burnerY - 18 && y <= burnerY + 18;
+      });
     }
 
     const nextCarriageY = getCarriageY(elevationStep + 1);
@@ -1030,8 +1065,10 @@
         startGame();
       }
     }
-    if (event.code === "Digit1" && state === State.PLAYING) tubes[0].held = true;
-    if (event.code === "Digit2" && state === State.PLAYING) tubes[1].held = true;
+    if (/^Digit[1-3]$/.test(event.code) && state === State.PLAYING) {
+      const tubeIndex = Number(event.code.slice(-1)) - 1;
+      if (tubes[tubeIndex]) tubes[tubeIndex].held = true;
+    }
     if (event.code === "Space") {
       event.preventDefault();
       handleChime();
@@ -1039,8 +1076,10 @@
     if (event.code === "KeyR" && !event.repeat) activateReliefValve();
   });
   window.addEventListener("keyup", (event) => {
-    if (event.code === "Digit1") tubes[0].held = false;
-    if (event.code === "Digit2") tubes[1].held = false;
+    if (/^Digit[1-3]$/.test(event.code)) {
+      const tube = tubes[Number(event.code.slice(-1)) - 1];
+      if (tube) tube.held = false;
+    }
   });
   canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
@@ -1060,9 +1099,7 @@
         activateReliefValve();
         return;
       }
-      const clickedBurner = y > 478 && y < 523 &&
-        ((x > 315 && x < 386) || (x > 420 && x < 491));
-      if (!clickedBurner) handleChime();
+      if (getBurnerIndex(x, y) === -1) handleChime();
     }
   });
   canvas.addEventListener("pointerdown", (event) => {
@@ -1070,11 +1107,8 @@
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) * WIDTH / rect.width;
     const y = (event.clientY - rect.top) * HEIGHT / rect.height;
-    if (state === State.PLAYING && y > 478 && y < 523 && x > 315 && x < 386) {
-      tubes[0].held = true;
-    } else if (state === State.PLAYING && y > 478 && y < 523 && x > 420 && x < 491) {
-      tubes[1].held = true;
-    }
+    const tubeIndex = getBurnerIndex(x, y);
+    if (tubeIndex >= 0) tubes[tubeIndex].held = true;
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointerup", releaseBurners);
