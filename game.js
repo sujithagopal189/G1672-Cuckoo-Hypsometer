@@ -135,9 +135,10 @@
   function drawAttic() {
     const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     const belfry = currentLevel === 4;
-    wall.addColorStop(0, belfry ? "#627895" : currentLevel === 2 ? "#46415a" : "#65432b");
-    wall.addColorStop(0.52, belfry ? "#34465d" : currentLevel === 2 ? "#302b43" : "#3d281c");
-    wall.addColorStop(1, belfry ? "#172131" : currentLevel === 2 ? "#171522" : "#211610");
+    const grandmaster = currentLevel === 5;
+    wall.addColorStop(0, grandmaster ? "#352b37" : belfry ? "#627895" : currentLevel === 2 ? "#46415a" : "#65432b");
+    wall.addColorStop(0.52, grandmaster ? "#211b27" : belfry ? "#34465d" : currentLevel === 2 ? "#302b43" : "#3d281c");
+    wall.addColorStop(1, grandmaster ? "#100e16" : belfry ? "#172131" : currentLevel === 2 ? "#171522" : "#211610");
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -177,6 +178,8 @@
       ctx.closePath();
       ctx.fill();
     }
+
+    drawGears();
 
     if (currentLevel === 2) {
       ctx.fillStyle = "rgba(16, 15, 29, .72)";
@@ -219,6 +222,45 @@
       ctx.font = "10px Georgia";
       ctx.textAlign = "left";
       ctx.fillText("HIGH BELFRY · THIN AIR", 27, 38);
+    }
+
+    function drawGears() {
+      if (!level.hazards.includes("gears")) return;
+      [
+        { x: 208, y: 302, radius: 116, speed: 0.12 },
+        { x: 626, y: 278, radius: 154, speed: -0.085 },
+        { x: 583, y: 472, radius: 67, speed: 0.2 }
+      ].forEach((gear) => {
+        ctx.save();
+        ctx.translate(gear.x, gear.y);
+        ctx.rotate(elapsed * gear.speed);
+        ctx.fillStyle = "rgba(10, 9, 15, .55)";
+        ctx.strokeStyle = "rgba(6, 5, 10, .72)";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        for (let tooth = 0; tooth < 48; tooth += 1) {
+          const angle = tooth / 48 * Math.PI * 2;
+          const radius = tooth % 4 < 2 ? gear.radius : gear.radius * 0.88;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (tooth === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(6, 5, 10, .58)";
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, gear.radius * 0.62, 0, Math.PI * 2);
+        for (let spoke = 0; spoke < 8; spoke += 1) {
+          const angle = spoke / 8 * Math.PI * 2;
+          ctx.moveTo(Math.cos(angle) * gear.radius * 0.12, Math.sin(angle) * gear.radius * 0.12);
+          ctx.lineTo(Math.cos(angle) * gear.radius * 0.62, Math.sin(angle) * gear.radius * 0.62);
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
     }
 
     ctx.fillStyle = "#21150f";
