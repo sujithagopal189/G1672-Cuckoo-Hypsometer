@@ -17,8 +17,8 @@
     { title: "THE ATTIC", requiredSteps: 5, tubeCount: 2, weightCount: 0, pendulumFrequency: 2.4, heatRate: 0.72, pressureSensitivity: 1, targetHeight: 0.74, targetTolerance: 0.035, hazards: [] },
     { title: "CLOCKTOWER", requiredSteps: 6, tubeCount: 2, weightCount: 2, pendulumFrequency: 3, heatRate: 0.82, pressureSensitivity: 1.15, targetHeight: 0.74, targetTolerance: 0.03, hazards: ["weights", "valveJamming"] },
     { title: "THREE-NODE GALLERY", requiredSteps: 7, tubeCount: 3, weightCount: 1, pendulumFrequency: 3.2, heatRate: 0.8, pressureSensitivity: 1.15, targetHeight: 0.72, targetTolerance: 0.03, hazards: ["weights", "swingingWeight", "thermalBleed"] },
-    { title: "HIGH BELFRY", requiredSteps: 8, tubeCount: 3, weightCount: 3, pendulumFrequency: 3.6, heatRate: 1.05, pressureSensitivity: 1.45, targetHeight: 0.72, targetTolerance: 0.022, hazards: ["weights", "drafts"] },
-    { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, weightCount: 4, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
+    { title: "HIGH BELFRY", requiredSteps: 8, tubeCount: 3, weightCount: 3, pendulumFrequency: 3.6, heatRate: 1.05, pressureSensitivity: 1.45, thinAir: 1.45, targetHeight: 0.72, targetTolerance: 0.022, hazards: ["weights", "drafts"] },
+    { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, weightCount: 4, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, thinAir: 1.28, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
   ];
   let currentLevel = 1;
   let level = levels[0];
@@ -65,7 +65,8 @@
           { x: 432, top: 198, bottom: 432, width: 45 }
         ];
       const column = columns[i];
-      const flowRates = staggered ? [0.86, 0.62, 1.12] : [1, 1];
+      const thinAir = level.thinAir || 1;
+      const flowRates = (staggered ? [0.86, 0.62, 1.12] : [1, 1]).map((rate) => rate * thinAir);
       const heatResponses = staggered ? [0.92, 0.72, 1.14] : [1, 1];
       const coolingRates = staggered ? [0.22, 0.13, 0.32] : [0.3, 0.3];
       tubes.push({
@@ -123,9 +124,10 @@
 
   function drawAttic() {
     const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    wall.addColorStop(0, currentLevel === 2 ? "#46415a" : "#65432b");
-    wall.addColorStop(0.52, currentLevel === 2 ? "#302b43" : "#3d281c");
-    wall.addColorStop(1, currentLevel === 2 ? "#171522" : "#211610");
+    const belfry = currentLevel === 4;
+    wall.addColorStop(0, belfry ? "#627895" : currentLevel === 2 ? "#46415a" : "#65432b");
+    wall.addColorStop(0.52, belfry ? "#34465d" : currentLevel === 2 ? "#302b43" : "#3d281c");
+    wall.addColorStop(1, belfry ? "#172131" : currentLevel === 2 ? "#171522" : "#211610");
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -142,7 +144,7 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = currentLevel === 2 ? "#71647d" : "#90653d";
+    ctx.strokeStyle = belfry ? "#98a8b7" : currentLevel === 2 ? "#71647d" : "#90653d";
     ctx.lineWidth = 13;
     for (let x = -120; x <= 920; x += 150) {
       ctx.beginPath();
@@ -154,8 +156,8 @@
     for (let i = 0; i < 7; i += 1) {
       const x = 180 + i * 75;
       const light = ctx.createLinearGradient(x, 145, x + 85, 480);
-      light.addColorStop(0, currentLevel === 2 ? "rgba(183, 166, 255, 0.12)" : "rgba(255, 211, 135, 0.12)");
-      light.addColorStop(1, currentLevel === 2 ? "rgba(183, 166, 255, 0)" : "rgba(255, 211, 135, 0)");
+      light.addColorStop(0, belfry ? "rgba(190, 217, 255, .16)" : currentLevel === 2 ? "rgba(183, 166, 255, 0.12)" : "rgba(255, 211, 135, 0.12)");
+      light.addColorStop(1, belfry ? "rgba(190, 217, 255, 0)" : currentLevel === 2 ? "rgba(183, 166, 255, 0)" : "rgba(255, 211, 135, 0)");
       ctx.fillStyle = light;
       ctx.beginPath();
       ctx.moveTo(x, 136);
@@ -191,6 +193,22 @@
       ctx.moveTo(604, 0);
       ctx.lineTo(604, 522);
       ctx.stroke();
+    }
+    if (belfry) {
+      ctx.fillStyle = "rgba(185, 216, 248, .09)";
+      [215, 585].forEach((x) => {
+        ctx.beginPath();
+        ctx.moveTo(x - 45, 332);
+        ctx.lineTo(x - 45, 190);
+        ctx.quadraticCurveTo(x, 118, x + 45, 190);
+        ctx.lineTo(x + 45, 332);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.fillStyle = "#d4e5f4";
+      ctx.font = "10px Georgia";
+      ctx.textAlign = "left";
+      ctx.fillText("HIGH BELFRY · THIN AIR", 27, 38);
     }
 
     ctx.fillStyle = "#21150f";
@@ -245,10 +263,12 @@
       ctx.lineTo(WIDTH, y);
       ctx.stroke();
     }
-    ctx.fillStyle = "#edd3a1";
-    ctx.font = "12px Georgia";
-    ctx.textAlign = "left";
-    ctx.fillText(`LEVEL ${currentLevel} · ${elevationStep * 10} M`, 27, 38);
+    if (!belfry) {
+      ctx.fillStyle = "#edd3a1";
+      ctx.font = "12px Georgia";
+      ctx.textAlign = "left";
+      ctx.fillText(`LEVEL ${currentLevel} · ${elevationStep * 10} M`, 27, 38);
+    }
   }
 
   function drawRig() {
