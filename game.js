@@ -91,6 +91,7 @@
         x: i % 2 === 0 ? 260 : 540,
         baseX: i % 2 === 0 ? 260 : 540,
         jamsValve: level.hazards.includes("valveJamming") && i === 1,
+        swinging: level.hazards.includes("swingingWeight") && i === 0,
         baseY: 83,
         y: 83,
         maxDrop: 350,
@@ -315,6 +316,7 @@
 
       function drawWeights() {
         weights.forEach((weight) => {
+          if (weight.swinging) return;
           const visualX = weight.x + (weight.warning ? Math.sin(elapsed * 55 + weight.baseX) * 2 : 0);
           const links = Math.max(2, Math.floor((weight.y - weight.baseY) / 13));
           ctx.strokeStyle = "#554a3b";
@@ -349,6 +351,43 @@
             ctx.quadraticCurveTo(444, 227, 476, 246);
             ctx.stroke();
             ctx.restore();
+          }
+
+          function drawSwingingWeight() {
+            const weight = weights.find((entity) => entity.swinging);
+            if (!weight) return;
+            const anchorX = 400;
+            const anchorY = 80;
+            ctx.strokeStyle = "#b29a6d";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(anchorX, anchorY);
+            ctx.lineTo(weight.x, weight.y - 12);
+            ctx.stroke();
+            const links = 18;
+            for (let i = 1; i < links; i += 1) {
+              const progress = i / links;
+              ctx.strokeStyle = "#c0aa7a";
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(anchorX + (weight.x - anchorX) * progress, anchorY + (weight.y - 12 - anchorY) * progress, 3, 5, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = "#35312b";
+            ctx.strokeStyle = "#c6a96a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(weight.x - 16, weight.y - 10);
+            ctx.lineTo(weight.x - 11, weight.y - 25);
+            ctx.lineTo(weight.x, weight.y - 33);
+            ctx.lineTo(weight.x + 11, weight.y - 25);
+            ctx.lineTo(weight.x + 16, weight.y - 10);
+            ctx.lineTo(weight.x + 9, weight.y + 10);
+            ctx.lineTo(weight.x, weight.y + 16);
+            ctx.lineTo(weight.x - 9, weight.y + 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
           }
 
           if (weight.warning) {
@@ -614,6 +653,14 @@
     }
     if (state !== State.PLAYING) return;
     weights.forEach((weight) => {
+      if (weight.swinging) {
+        const swingAngle = Math.sin(elapsed * 1.15) * 1.18;
+        weight.x = 400 + Math.sin(swingAngle) * 210;
+        weight.y = 80 + Math.cos(swingAngle) * 210;
+        weight.dropping = false;
+        weight.warning = false;
+        return;
+      }
       const previousClock = weight.clock;
       weight.clock = (weight.clock + delta) % weight.period;
       weight.warning = weight.clock >= weight.period - 0.8;
@@ -968,6 +1015,7 @@
       drawDust();
       drawRig();
       drawThermalBleed();
+      drawSwingingWeight();
       drawGauge();
       drawReliefValve();
       drawPendulum();
