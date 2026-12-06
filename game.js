@@ -101,9 +101,9 @@
 
   function drawAttic() {
     const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    wall.addColorStop(0, "#65432b");
-    wall.addColorStop(0.52, "#3d281c");
-    wall.addColorStop(1, "#211610");
+    wall.addColorStop(0, currentLevel === 2 ? "#46415a" : "#65432b");
+    wall.addColorStop(0.52, currentLevel === 2 ? "#302b43" : "#3d281c");
+    wall.addColorStop(1, currentLevel === 2 ? "#171522" : "#211610");
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -120,7 +120,7 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = "#90653d";
+    ctx.strokeStyle = currentLevel === 2 ? "#71647d" : "#90653d";
     ctx.lineWidth = 13;
     for (let x = -120; x <= 920; x += 150) {
       ctx.beginPath();
@@ -132,8 +132,8 @@
     for (let i = 0; i < 7; i += 1) {
       const x = 180 + i * 75;
       const light = ctx.createLinearGradient(x, 145, x + 85, 480);
-      light.addColorStop(0, "rgba(255, 211, 135, 0.12)");
-      light.addColorStop(1, "rgba(255, 211, 135, 0)");
+      light.addColorStop(0, currentLevel === 2 ? "rgba(183, 166, 255, 0.12)" : "rgba(255, 211, 135, 0.12)");
+      light.addColorStop(1, currentLevel === 2 ? "rgba(183, 166, 255, 0)" : "rgba(255, 211, 135, 0)");
       ctx.fillStyle = light;
       ctx.beginPath();
       ctx.moveTo(x, 136);
@@ -142,6 +142,33 @@
       ctx.lineTo(x - 100, 480);
       ctx.closePath();
       ctx.fill();
+    }
+
+    if (currentLevel === 2) {
+      ctx.fillStyle = "rgba(16, 15, 29, .72)";
+      [204, 596].forEach((x) => {
+        ctx.beginPath();
+        ctx.moveTo(x - 34, 296);
+        ctx.lineTo(x - 34, 185);
+        ctx.quadraticCurveTo(x, 130, x + 34, 185);
+        ctx.lineTo(x + 34, 296);
+        ctx.closePath();
+        ctx.fill();
+        const dusk = ctx.createLinearGradient(0, 154, 0, 294);
+        dusk.addColorStop(0, "rgba(168, 155, 221, .65)");
+        dusk.addColorStop(1, "rgba(92, 83, 136, .08)");
+        ctx.fillStyle = dusk;
+        ctx.fillRect(x - 27, 180, 54, 111);
+        ctx.fillStyle = "rgba(15, 14, 27, .7)";
+      });
+      ctx.strokeStyle = "rgba(197, 187, 225, .35)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(196, 0);
+      ctx.lineTo(196, 522);
+      ctx.moveTo(604, 0);
+      ctx.lineTo(604, 522);
+      ctx.stroke();
     }
 
     ctx.fillStyle = "#21150f";

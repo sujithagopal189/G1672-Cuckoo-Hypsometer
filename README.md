@@ -26,6 +26,14 @@ the center zone. Heating too long or chiming at the wrong time builds pressure;
 the glass fails at 100%. The relief valve lowers pressure but also lowers both
 liquid levels. The level has no external hazards.
 
+## Ascending the tower
+
+Level 1 is the five-step, hazard-free attic. After completing it, press Enter to
+ascend into Level 2: a dusk-lit clocktower requiring six steps. Two independent
+pinecone weights drop on different cycles; watch for their warning glints and
+dust, and avoid raising the carriage through a falling weight. One weight can
+also jam the relief valve until it retracts.
+
 ## Files
 
 - `index.html` provides the responsive 800 × 600 canvas.
