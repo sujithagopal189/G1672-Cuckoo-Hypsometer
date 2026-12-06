@@ -14,15 +14,16 @@
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
   const levels = [
-    { title: "THE ATTIC", requiredSteps: 5, tubeCount: 2, pendulumFrequency: 2.4, heatRate: 0.72, pressureSensitivity: 1, targetHeight: 0.74, targetTolerance: 0.035, hazards: [] },
-    { title: "CLOCKTOWER", requiredSteps: 6, tubeCount: 2, pendulumFrequency: 3, heatRate: 0.82, pressureSensitivity: 1.15, targetHeight: 0.74, targetTolerance: 0.03, hazards: ["weights", "valveJamming"] },
-    { title: "THREE-NODE GALLERY", requiredSteps: 7, tubeCount: 3, pendulumFrequency: 3.2, heatRate: 0.8, pressureSensitivity: 1.15, targetHeight: 0.72, targetTolerance: 0.03, hazards: ["weights", "swingingWeight", "thermalBleed"] },
-    { title: "HIGH BELFRY", requiredSteps: 8, tubeCount: 3, pendulumFrequency: 3.6, heatRate: 1.05, pressureSensitivity: 1.45, targetHeight: 0.72, targetTolerance: 0.022, hazards: ["weights", "drafts"] },
-    { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
+    { title: "THE ATTIC", requiredSteps: 5, tubeCount: 2, weightCount: 0, pendulumFrequency: 2.4, heatRate: 0.72, pressureSensitivity: 1, targetHeight: 0.74, targetTolerance: 0.035, hazards: [] },
+    { title: "CLOCKTOWER", requiredSteps: 6, tubeCount: 2, weightCount: 2, pendulumFrequency: 3, heatRate: 0.82, pressureSensitivity: 1.15, targetHeight: 0.74, targetTolerance: 0.03, hazards: ["weights", "valveJamming"] },
+    { title: "THREE-NODE GALLERY", requiredSteps: 7, tubeCount: 3, weightCount: 1, pendulumFrequency: 3.2, heatRate: 0.8, pressureSensitivity: 1.15, targetHeight: 0.72, targetTolerance: 0.03, hazards: ["weights", "swingingWeight", "thermalBleed"] },
+    { title: "HIGH BELFRY", requiredSteps: 8, tubeCount: 3, weightCount: 3, pendulumFrequency: 3.6, heatRate: 1.05, pressureSensitivity: 1.45, targetHeight: 0.72, targetTolerance: 0.022, hazards: ["weights", "drafts"] },
+    { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, weightCount: 4, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
   ];
   let currentLevel = 1;
   let level = levels[0];
   const tubes = [];
+  const weights = [];
   const bubbles = [];
   const steamParticles = [];
   const glassShards = [];
@@ -57,6 +58,22 @@
         heat: 0,
         held: false,
         soundTimer: 0
+      });
+    }
+    weights.length = 0;
+    for (let i = 0; i < level.weightCount; i += 1) {
+      weights.push({
+        x: i % 2 === 0 ? 244 : 556,
+        baseY: 83,
+        y: 83,
+        maxDrop: 350,
+        period: i % 2 === 0 ? 5.1 : 6.3,
+        offset: i === 0 ? 0 : 1.65,
+        clock: 0,
+        fallDuration: 0.58,
+        holdDuration: 0.62,
+        retractDuration: 0.82,
+        dropping: false
       });
     }
   }
@@ -238,6 +255,46 @@
         ctx.fillRect(tube.x + 3, bottom - liquidHeight, tubeWidth - 6, liquidHeight);
         ctx.fillStyle = "rgba(255, 237, 167, .75)";
         ctx.fillRect(tube.x + 6, bottom - liquidHeight, tubeWidth - 12, 3);
+      }
+
+      function drawWeights() {
+        weights.forEach((weight) => {
+          const links = Math.max(2, Math.floor((weight.y - weight.baseY) / 13));
+          ctx.strokeStyle = "#554a3b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(weight.x, weight.baseY);
+          ctx.lineTo(weight.x, weight.y - 12);
+          ctx.stroke();
+          for (let link = 0; link < links; link += 1) {
+            const linkY = weight.baseY + link * 13;
+            ctx.strokeStyle = "#b29a6d";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(weight.x, linkY, 3, 5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "#302e2a";
+          ctx.strokeStyle = "#a18a62";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(weight.x - 16, weight.y - 10);
+          ctx.lineTo(weight.x - 11, weight.y - 25);
+          ctx.lineTo(weight.x, weight.y - 33);
+          ctx.lineTo(weight.x + 11, weight.y - 25);
+          ctx.lineTo(weight.x + 16, weight.y - 10);
+          ctx.lineTo(weight.x + 9, weight.y + 10);
+          ctx.lineTo(weight.x, weight.y + 16);
+          ctx.lineTo(weight.x - 9, weight.y + 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#c5a666";
+          ctx.beginPath();
+          ctx.arc(weight.x, weight.y - 11, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
 
       ctx.fillStyle = "#e9c987";
@@ -435,6 +492,25 @@
       return;
     }
     if (state !== State.PLAYING) return;
+    weights.forEach((weight) => {
+      weight.clock = (weight.clock + delta) % weight.period;
+      const restDuration = weight.period - weight.fallDuration - weight.holdDuration - weight.retractDuration;
+      if (weight.clock < weight.fallDuration) {
+        weight.y = weight.baseY + weight.maxDrop * (weight.clock / weight.fallDuration);
+        weight.dropping = true;
+      } else if (weight.clock < weight.fallDuration + weight.holdDuration) {
+        weight.y = weight.baseY + weight.maxDrop;
+        weight.dropping = true;
+      } else if (weight.clock < weight.fallDuration + weight.holdDuration + weight.retractDuration) {
+        const retractTime = weight.clock - weight.fallDuration - weight.holdDuration;
+        weight.y = weight.baseY + weight.maxDrop * (1 - retractTime / weight.retractDuration);
+        weight.dropping = false;
+      } else {
+        weight.y = weight.baseY;
+        weight.dropping = false;
+      }
+      weight.restDuration = restDuration;
+    });
     tickTimer += delta;
     if (tickTimer >= 0.62) {
       tickTimer %= 0.62;
@@ -701,6 +777,7 @@
       drawMenu();
     } else {
       drawAttic();
+      drawWeights();
       drawRig();
       drawGauge();
       drawReliefValve();
