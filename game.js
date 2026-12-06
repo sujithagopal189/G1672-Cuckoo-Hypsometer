@@ -37,6 +37,8 @@
   let elevationStep = 0;
   let nextNodeIndex = 0;
   let pendulumAngle = 0;
+  let pendulumFrequency = 2.4;
+  let pendulumPhase = 0;
   let pendulumCentered = true;
   let valveFlash = 0;
   let valveJammed = false;
@@ -53,6 +55,8 @@
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
     level = levels[currentLevel - 1];
+    pendulumFrequency = level.pendulumFrequency;
+    pendulumPhase = 0;
     tubes.length = 0;
     valveJammed = false;
     draftClock = 0;
@@ -775,6 +779,11 @@
       }
       if (previousGust !== gustActive && gustActive) playTone(190, 0.45, "sawtooth", 0.035, 90);
     }
+    const tempoTarget = currentLevel === 5
+      ? (Math.floor(elevationStep / 3) % 2 === 0 ? 1.8 : 4.25)
+      : level.pendulumFrequency;
+    pendulumFrequency += (tempoTarget - pendulumFrequency) * Math.min(1, delta * 1.5);
+    pendulumPhase += pendulumFrequency * delta;
     weights.forEach((weight) => {
       if (weight.swinging) {
         const swingAngle = Math.sin(elapsed * 1.15) * 1.18;
@@ -981,6 +990,10 @@
       ctx.fillStyle = gustActive ? "#bde6f2" : "#c8bddb";
       ctx.font = "9px Georgia";
       ctx.fillText(gustActive ? "DRAFT! · SHIFT TO SHIELD" : `DRAFT IN ${untilGust.toFixed(1)}s · HOLD SHIFT`, 580, 89);
+    } else if (currentLevel === 5) {
+      ctx.fillStyle = "#e9c987";
+      ctx.font = "9px Georgia";
+      ctx.fillText(`TEMPO · ${Math.floor(elevationStep / 3) % 2 === 0 ? "SLOW" : "FAST"}`, 580, 89);
     }
 
     ctx.fillStyle = "rgba(25, 16, 11, .84)";
@@ -1019,7 +1032,7 @@
   }
 
   function drawPendulum() {
-    pendulumAngle = Math.sin(elapsed * level.pendulumFrequency) * 0.62;
+    pendulumAngle = Math.sin(pendulumPhase) * 0.62;
     pendulumCentered = Math.abs(pendulumAngle) < 0.12;
 
     ctx.fillStyle = "#392516";

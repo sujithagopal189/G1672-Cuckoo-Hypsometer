@@ -39,7 +39,8 @@ Level 4 (the High Belfry) raises the requirement to eight steps and three
 independently timed weights. Its faster pendulum and thin-air heating leave a
 narrower calibration window; timed door gusts can be resisted by holding Shift.
 The ten-step Grandmaster Shaft adds four clockwork weights and turning gear
-silhouettes as you approach the clock face.
+silhouettes as you approach the clock face. Its pendulum eases between slow and
+fast tempos every three captured steps.
 
 ## Files
 
