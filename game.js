@@ -17,6 +17,7 @@
     { name: "A", x: 326, target: 0.74, level: 0.04, heat: 0, held: false },
     { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false }
   ];
+  const bubbles = [];
   let state = State.MENU;
   let elapsed = 0;
   let previousFrame = 0;
@@ -205,6 +206,15 @@
       ctx.strokeStyle = "#e4bd72";
       ctx.lineWidth = 2;
       ctx.strokeRect(tube.x - 14, bottom + 29, tubeWidth + 28, 12);
+
+      ctx.save();
+      ctx.shadowColor = tube.held ? "#ff9d35" : "#b94f1e";
+      ctx.shadowBlur = tube.held ? 20 : 6;
+      ctx.fillStyle = tube.held ? "#ffc05a" : "#a84d24";
+      ctx.beginPath();
+      ctx.ellipse(tube.x + tubeWidth / 2, 505, 24, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
 
     ctx.fillStyle = "#c5995a";
@@ -219,6 +229,44 @@
     ctx.fillText("TWIN BAROMETRIC COLUMNS", 400, 461);
   }
 
+  function update(delta) {
+    if (state !== State.PLAYING) return;
+    tubes.forEach((tube) => {
+      tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? 0.72 : -0.3) * delta));
+      if (tube.held) {
+        tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
+        if (Math.random() < delta * (5 + tube.heat * 12)) {
+          bubbles.push({
+            x: tube.x + 7 + Math.random() * 31,
+            y: 424 - tube.level * 232,
+            radius: 1.5 + Math.random() * 3,
+            speed: 20 + Math.random() * 38,
+            life: 0.7 + Math.random() * 0.6
+          });
+        }
+      } else {
+        tube.level = Math.max(0.04, tube.level - 0.012 * delta);
+      }
+    });
+
+    for (let i = bubbles.length - 1; i >= 0; i -= 1) {
+      const bubble = bubbles[i];
+      bubble.y -= bubble.speed * delta;
+      bubble.life -= delta;
+      if (bubble.life <= 0) bubbles.splice(i, 1);
+    }
+  }
+
+  function drawBubbles() {
+    bubbles.forEach((bubble) => {
+      ctx.strokeStyle = `rgba(255, 230, 160, ${Math.min(1, bubble.life)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+  }
+
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (state === State.MENU) {
@@ -226,6 +274,7 @@
     } else {
       drawAttic();
       drawRig();
+      drawBubbles();
     }
   }
 
@@ -233,6 +282,7 @@
     const delta = previousFrame ? Math.min((timestamp - previousFrame) / 1000, 0.05) : 0;
     previousFrame = timestamp;
     elapsed += delta;
+    update(delta);
     draw(delta);
     requestAnimationFrame(frame);
   }
@@ -241,16 +291,45 @@
     state = State.PLAYING;
   }
 
+  function releaseBurners() {
+    tubes.forEach((tube) => {
+      tube.held = false;
+    });
+  }
+
   window.addEventListener("keydown", (event) => {
     if (event.code === "Enter" && state === State.MENU) {
       startGame();
     }
+    if (event.code === "Digit1" && state === State.PLAYING) tubes[0].held = true;
+    if (event.code === "Digit2" && state === State.PLAYING) tubes[1].held = true;
+  });
+  window.addEventListener("keyup", (event) => {
+    if (event.code === "Digit1") tubes[0].held = false;
+    if (event.code === "Digit2") tubes[1].held = false;
   });
   canvas.addEventListener("click", () => {
     if (state === State.MENU) {
       startGame();
     }
   });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (state === State.MENU) {
+      startGame();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * WIDTH / rect.width;
+    const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+    if (state === State.PLAYING && y > 478 && y < 523 && x > 315 && x < 386) {
+      tubes[0].held = true;
+    } else if (state === State.PLAYING && y > 478 && y < 523 && x > 420 && x < 491) {
+      tubes[1].held = true;
+    }
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointerup", releaseBurners);
+  canvas.addEventListener("pointercancel", releaseBurners);
 
   requestAnimationFrame(frame);
 })();
