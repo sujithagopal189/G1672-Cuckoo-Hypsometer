@@ -19,6 +19,7 @@
   ];
   const bubbles = [];
   let state = State.MENU;
+  let pressure = 0;
   let elapsed = 0;
   let previousFrame = 0;
   let elevationStep = 0;
@@ -239,6 +240,71 @@
     ctx.fillText("TWIN BAROMETRIC COLUMNS", 400, 461);
   }
 
+  function drawGauge() {
+    const x = 400;
+    const y = 321;
+    const radius = 30;
+    ctx.fillStyle = "#26180f";
+    ctx.beginPath();
+    ctx.arc(x, y, 35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d1a85f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 33, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e5d6b7";
+    ctx.beginPath();
+    ctx.arc(x, y, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    const start = Math.PI * 0.75;
+    const sweep = Math.PI * 1.5;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = "#6bba77";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, start, start + sweep * 0.58);
+    ctx.stroke();
+    ctx.strokeStyle = "#d7a747";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, start + sweep * 0.58, start + sweep * 0.88);
+    ctx.stroke();
+    ctx.strokeStyle = "#c54532";
+    ctx.beginPath();
+    ctx.arc(x, y, radius, start + sweep * 0.88, start + sweep);
+    ctx.stroke();
+
+    for (let mark = 0; mark <= 10; mark += 1) {
+      const angle = start + sweep * mark / 10;
+      ctx.strokeStyle = mark === 10 ? "#982a22" : "#4d3822";
+      ctx.lineWidth = mark === 10 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * 20, y + Math.sin(angle) * 20);
+      ctx.lineTo(x + Math.cos(angle) * 25, y + Math.sin(angle) * 25);
+      ctx.stroke();
+    }
+
+    const needle = start + sweep * Math.max(0, Math.min(1, pressure / 100));
+    ctx.strokeStyle = "#87352a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(needle) * 20, y + Math.sin(needle) * 20);
+    ctx.stroke();
+    ctx.fillStyle = "#603923";
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#422d20";
+    ctx.font = "bold 8px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText(`${Math.round(pressure)}%`, x, y + 13);
+    ctx.fillStyle = "#d8bc86";
+    ctx.font = "9px Georgia";
+    ctx.fillText("PRESSURE", x, y + 46);
+  }
+
   function update(delta) {
     if (state !== State.PLAYING) return;
     tubes.forEach((tube) => {
@@ -335,6 +401,7 @@
     } else {
       drawAttic();
       drawRig();
+      drawGauge();
       drawPendulum();
       drawBubbles();
     }
