@@ -35,6 +35,10 @@ pinecone weights drop on different cycles; watch for their warning glints and
 dust, and avoid raising the carriage through a falling weight. One weight can
 also jam the relief valve until it retracts.
 
+Level 4 (the High Belfry) raises the requirement to eight steps and three
+independently timed weights. Its faster pendulum and thin-air heating leave a
+narrower calibration window; timed door gusts can be resisted by holding Shift.
+
 ## Files
 
 - `index.html` provides the responsive 800 × 600 canvas.

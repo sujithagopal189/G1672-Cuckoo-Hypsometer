@@ -93,18 +93,22 @@
       });
     }
     weights.length = 0;
+    const weightPositions = level.weightCount === 4 ? [250, 550, 300, 500] : [260, 540, 230];
+    const weightPeriods = [5.1, 6.3, 7.4, 8.2];
+    const warningOffsets = [0, 1.65, 3.1, 4.7];
     for (let i = 0; i < level.weightCount; i += 1) {
+      const period = weightPeriods[i];
       weights.push({
-        x: i % 2 === 0 ? 260 : 540,
-        baseX: i % 2 === 0 ? 260 : 540,
+        x: weightPositions[i],
+        baseX: weightPositions[i],
         jamsValve: level.hazards.includes("valveJamming") && i === 1,
         swinging: level.hazards.includes("swingingWeight") && i === 0,
         baseY: 83,
         y: 83,
         maxDrop: 350,
-        period: i % 2 === 0 ? 5.1 : 6.3,
-        offset: i === 0 ? 0 : 1.65,
-        clock: (i % 2 === 0 ? 4.3 : 3.85),
+        period,
+        offset: warningOffsets[i],
+        clock: (period - 0.8 - warningOffsets[i] + period) % period,
         warning: false,
         fallDuration: 0.58,
         holdDuration: 0.62,
