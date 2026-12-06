@@ -51,6 +51,8 @@
   let draftClock = 0;
   let gustActive = false;
   let shielding = false;
+  let cascadeClock = 0;
+  let cascadeActive = false;
 
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
@@ -62,6 +64,8 @@
     draftClock = 0;
     gustActive = false;
     shielding = false;
+    cascadeClock = 0;
+    cascadeActive = false;
     for (let i = 0; i < level.tubeCount; i += 1) {
       const staggered = level.tubeCount === 3;
       const columns = staggered
@@ -548,6 +552,20 @@
         });
       }
 
+      function spawnWeightDust(weight) {
+        for (let puff = 0; puff < 8; puff += 1) {
+          dustPuffs.push({
+            x: weight.baseX + (Math.random() - 0.5) * 34,
+            y: weight.baseY - 5,
+            vx: (Math.random() - 0.5) * 28,
+            vy: Math.random() * 18,
+            radius: 2 + Math.random() * 4,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.9
+          });
+        }
+      }
+
       ctx.fillStyle = "#e9c987";
       ctx.font = "bold 12px Georgia";
       ctx.textAlign = "center";
@@ -779,12 +797,16 @@
       }
       if (previousGust !== gustActive && gustActive) playTone(190, 0.45, "sawtooth", 0.035, 90);
     }
+    if (level.hazards.includes("cascade")) {
+      cascadeClock = (cascadeClock + delta) % 24;
+      cascadeActive = cascadeClock >= 17.2 && cascadeClock < 23.5;
+    }
     const tempoTarget = currentLevel === 5
       ? (Math.floor(elevationStep / 3) % 2 === 0 ? 1.8 : 4.25)
       : level.pendulumFrequency;
     pendulumFrequency += (tempoTarget - pendulumFrequency) * Math.min(1, delta * 1.5);
     pendulumPhase += pendulumFrequency * delta;
-    weights.forEach((weight) => {
+    weights.forEach((weight, weightIndex) => {
       if (weight.swinging) {
         const swingAngle = Math.sin(elapsed * 1.15) * 1.18;
         weight.x = 400 + Math.sin(swingAngle) * 210;
@@ -795,19 +817,43 @@
       }
       const previousClock = weight.clock;
       weight.clock = (weight.clock + delta) % weight.period;
+      const cascadeOffset = cascadeClock - (17.2 + weightIndex * 0.62);
+      if (level.hazards.includes("cascade") && cascadeOffset >= 0 && cascadeOffset < 4.8) {
+        const wasWarning = weight.warning;
+        const cascadePhase = cascadeOffset - 0.8;
+        if (cascadePhase < 0) {
+          weight.warning = true;
+          weight.y = weight.baseY;
+          weight.x = weight.baseX;
+          weight.dropping = false;
+        } else if (cascadePhase < weight.fallDuration) {
+          if (wasWarning) spawnWeightDust(weight);
+          weight.warning = false;
+          weight.y = weight.baseY + weight.maxDrop * (cascadePhase / weight.fallDuration);
+          weight.dropping = true;
+          weight.x = weight.baseX;
+        } else if (cascadePhase < weight.fallDuration + weight.holdDuration) {
+          weight.warning = false;
+          weight.y = weight.baseY + weight.maxDrop;
+          weight.dropping = true;
+          weight.x = weight.baseX;
+        } else if (cascadePhase < weight.fallDuration + weight.holdDuration + weight.retractDuration) {
+          const retractTime = cascadePhase - weight.fallDuration - weight.holdDuration;
+          weight.warning = false;
+          weight.y = weight.baseY + weight.maxDrop * (1 - retractTime / weight.retractDuration);
+          weight.dropping = false;
+          weight.x = weight.baseX;
+        } else {
+          weight.warning = false;
+          weight.y = weight.baseY;
+          weight.x = weight.baseX;
+          weight.dropping = false;
+        }
+        return;
+      }
       weight.warning = weight.clock >= weight.period - 0.8;
       if (previousClock > weight.period - 0.8 && weight.clock < delta) {
-        for (let puff = 0; puff < 8; puff += 1) {
-          dustPuffs.push({
-            x: weight.baseX + (Math.random() - 0.5) * 34,
-            y: weight.baseY - 5,
-            vx: (Math.random() - 0.5) * 28,
-            vy: Math.random() * 18,
-            radius: 2 + Math.random() * 4,
-            life: 0.55 + Math.random() * 0.35,
-            maxLife: 0.9
-          });
-        }
+        spawnWeightDust(weight);
       }
       if (weight.warning) {
         weight.y = weight.baseY;
@@ -990,6 +1036,11 @@
       ctx.fillStyle = gustActive ? "#bde6f2" : "#c8bddb";
       ctx.font = "9px Georgia";
       ctx.fillText(gustActive ? "DRAFT! · SHIFT TO SHIELD" : `DRAFT IN ${untilGust.toFixed(1)}s · HOLD SHIFT`, 580, 89);
+    } else if (level.hazards.includes("cascade")) {
+      const untilCascade = cascadeClock < 17.2 ? 17.2 - cascadeClock : 24 - cascadeClock + 17.2;
+      ctx.fillStyle = cascadeActive ? "#ffb08a" : "#e9c987";
+      ctx.font = "9px Georgia";
+      ctx.fillText(cascadeActive ? "WEIGHT CASCADE!" : `CASCADE IN ${untilCascade.toFixed(1)}s`, 580, 89);
     } else if (currentLevel === 5) {
       ctx.fillStyle = "#e9c987";
       ctx.font = "9px Georgia";
