@@ -18,6 +18,7 @@
     { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false }
   ];
   const bubbles = [];
+  const glassShards = [];
   let state = State.MENU;
   let pressure = 0;
   let elapsed = 0;
@@ -306,11 +307,22 @@
   }
 
   function update(delta) {
+    if (state === State.GAME_OVER) {
+      glassShards.forEach((shard) => {
+        shard.x += shard.vx * delta;
+        shard.y += shard.vy * delta;
+        shard.vy += 110 * delta;
+        shard.rotation += shard.spin * delta;
+      });
+      return;
+    }
     if (state !== State.PLAYING) return;
+    const heating = tubes.some((tube) => tube.held);
     tubes.forEach((tube) => {
       tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? 0.72 : -0.3) * delta));
       if (tube.held) {
         tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
+        pressure = Math.min(100, pressure + (6 + tube.heat * 10) * delta);
         if (Math.random() < delta * (5 + tube.heat * 12)) {
           bubbles.push({
             x: tube.x + 7 + Math.random() * 31,
@@ -324,6 +336,7 @@
         tube.level = Math.max(0.04, tube.level - 0.012 * delta);
       }
     });
+    if (!heating) pressure = Math.max(0, pressure - 5 * delta);
 
     for (let i = bubbles.length - 1; i >= 0; i -= 1) {
       const bubble = bubbles[i];
@@ -331,6 +344,59 @@
       bubble.life -= delta;
       if (bubble.life <= 0) bubbles.splice(i, 1);
     }
+    if (pressure >= 100) triggerGlassBreak();
+  }
+
+  function triggerGlassBreak() {
+    if (state === State.GAME_OVER) return;
+    state = State.GAME_OVER;
+    tubes.forEach((tube) => {
+      tube.held = false;
+    });
+    for (let i = 0; i < 34; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 35 + Math.random() * 165;
+      glassShards.push({
+        x: 400 + (Math.random() - 0.5) * 112,
+        y: 318 + (Math.random() - 0.5) * 220,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 35,
+        rotation: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 10,
+        size: 4 + Math.random() * 12
+      });
+    }
+  }
+
+  function drawGlassShatter() {
+    if (state !== State.GAME_OVER) return;
+    ctx.strokeStyle = "rgba(224, 245, 239, .9)";
+    ctx.lineWidth = 1.5;
+    for (let ray = 0; ray < 12; ray += 1) {
+      const angle = Math.PI * 2 * ray / 12;
+      const x = 400 + Math.cos(angle) * 115;
+      const y = 316 + Math.sin(angle) * 113;
+      ctx.beginPath();
+      ctx.moveTo(400, 316);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + Math.cos(angle + 0.55) * 16, y + Math.sin(angle + 0.55) * 16);
+      ctx.stroke();
+    }
+    glassShards.forEach((shard) => {
+      ctx.save();
+      ctx.translate(shard.x, shard.y);
+      ctx.rotate(shard.rotation);
+      ctx.fillStyle = "rgba(183, 223, 215, .72)";
+      ctx.strokeStyle = "rgba(239, 249, 239, .8)";
+      ctx.beginPath();
+      ctx.moveTo(-shard.size / 2, -shard.size / 2);
+      ctx.lineTo(shard.size / 2, -shard.size / 3);
+      ctx.lineTo(0, shard.size / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   function drawBubbles() {
@@ -386,9 +452,14 @@
     const tube = tubes.find((candidate) =>
       Math.abs(candidate.level - candidate.target) <= 0.035
     );
-    if (!tube || !pendulumCentered) return;
+    if (!tube || !pendulumCentered) {
+      pressure = Math.min(100, pressure + 20);
+      if (pressure >= 100) triggerGlassBreak();
+      return;
+    }
 
     elevationStep = Math.min(5, elevationStep + 1);
+    pressure = Math.max(0, pressure - 8);
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
@@ -404,6 +475,7 @@
       drawGauge();
       drawPendulum();
       drawBubbles();
+      drawGlassShatter();
     }
   }
 
