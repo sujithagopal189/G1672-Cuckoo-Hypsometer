@@ -15,7 +15,8 @@ because browsers require a user gesture before starting Web Audio.
 - **Enter**: begin the selected level, continue after a level, or retry.
 - **1–5** on the title screen: select a level; click a level tile to select it.
 - **Click the canvas** on the title screen: begin the selected level.
-- **Hold 1 / 2**: heat node A / node B.
+- **Hold 1 / 2 / 3**: heat the corresponding node (Level 3 onward uses all
+  three keys).
 - **Hold the matching burner** at the bottom of the instrument with the mouse:
   heat that node.
 - **Space** or click away from a burner: sound the chime.
@@ -49,9 +50,15 @@ across the shaft; watch the weight glints and the HUD countdown. Consecutive
 dead-center captures build a Precision Streak and automatically vent bonus
 pressure on every third accurate reading.
 
+Level 3 adds a staggered, three-node rig with different fluid viscosities, heat
+bleed from an overheated center tube, and a swinging weight that crosses the
+calibration lines. The final victory screen reports total run time, dead-center
+accuracy, best streak, and a precision rating.
+
 ## Files
 
 - `index.html` provides the responsive 800 × 600 canvas.
-- `game.js` contains rendering, simulation, controls, state transitions, and
-  procedural Web Audio.
+- `game.js` contains the five-level configuration, canvas renderer, entity and
+  particle pools, AABB collision checks, responsive viewport, controls, state
+  transitions, and procedural Web Audio synth.
 - `style.css` styles the page around the canvas.

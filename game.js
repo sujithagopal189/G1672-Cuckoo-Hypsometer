@@ -12,8 +12,174 @@
     VICTORY: "VICTORY"
   });
 
+  class ParticlePool extends Array {
+    clear() {
+      this.length = 0;
+    }
+  }
+
+  class Collision {
+    static intersectsAabb(first, second) {
+      return first.x < second.x + second.width &&
+        first.x + first.width > second.x &&
+        first.y < second.y + second.height &&
+        first.y + first.height > second.y;
+    }
+  }
+
+  class CanvasViewport {
+    constructor(canvas, context) {
+      this.canvas = canvas;
+      this.context = context;
+      this.resize = this.resize.bind(this);
+      if (typeof ResizeObserver !== "undefined") {
+        this.observer = new ResizeObserver(this.resize);
+        this.observer.observe(canvas);
+      } else {
+        window.addEventListener("resize", this.resize);
+      }
+      this.resize();
+    }
+
+    resize() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = Math.round(WIDTH * ratio);
+      this.canvas.height = Math.round(HEIGHT * ratio);
+      this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    pointFromEvent(event) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * WIDTH / rect.width,
+        y: (event.clientY - rect.top) * HEIGHT / rect.height
+      };
+    }
+  }
+
+  class CuckooWeight {
+    constructor(properties) {
+      Object.assign(this, properties);
+    }
+  }
+
+  class BarometricTube {
+    constructor(properties) {
+      Object.assign(this, properties);
+    }
+
+    isCalibrated(tolerance) {
+      return Math.abs(this.level - this.target) <= tolerance;
+    }
+  }
+
+  class AudioSynth {
+    constructor() {
+      this.context = null;
+    }
+
+    resume() {
+      if (!this.context) {
+        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) return;
+        this.context = new AudioContextConstructor();
+      }
+      if (this.context.state === "suspended") this.context.resume();
+    }
+
+    tone(frequency, duration, type, volume, slideTo) {
+      if (!this.context) return;
+      const now = this.context.currentTime;
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, now);
+      if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      oscillator.connect(gain);
+      gain.connect(this.context.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+
+    hiss() {
+      if (!this.context) return;
+      const duration = 0.5;
+      const buffer = this.context.createBuffer(1, Math.ceil(this.context.sampleRate * duration), this.context.sampleRate);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < channel.length; i += 1) channel[i] = Math.random() * 2 - 1;
+      const source = this.context.createBufferSource();
+      const filter = this.context.createBiquadFilter();
+      const gain = this.context.createGain();
+      source.buffer = buffer;
+      filter.type = "highpass";
+      filter.frequency.value = 950;
+      gain.gain.setValueAtTime(0.09, this.context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.context.currentTime + duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.context.destination);
+      source.start();
+    }
+  }
+
+  class CanvasAssets {
+    static drawPinecone(ctx, x, y, color) {
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#a18a62";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y - 10);
+      ctx.lineTo(x - 11, y - 25);
+      ctx.lineTo(x, y - 33);
+      ctx.lineTo(x + 11, y - 25);
+      ctx.lineTo(x + 16, y - 10);
+      ctx.lineTo(x + 9, y + 10);
+      ctx.lineTo(x, y + 16);
+      ctx.lineTo(x - 9, y + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    static drawGear(ctx, gear, elapsed) {
+      ctx.save();
+      ctx.translate(gear.x, gear.y);
+      ctx.rotate(elapsed * gear.speed);
+      ctx.fillStyle = "rgba(10, 9, 15, .55)";
+      ctx.strokeStyle = "rgba(6, 5, 10, .72)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let tooth = 0; tooth < 48; tooth += 1) {
+        const angle = tooth / 48 * Math.PI * 2;
+        const radius = tooth % 4 < 2 ? gear.radius : gear.radius * 0.88;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (tooth === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(6, 5, 10, .58)";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, gear.radius * 0.62, 0, Math.PI * 2);
+      for (let spoke = 0; spoke < 8; spoke += 1) {
+        const angle = spoke / 8 * Math.PI * 2;
+        ctx.moveTo(Math.cos(angle) * gear.radius * 0.12, Math.sin(angle) * gear.radius * 0.12);
+        ctx.lineTo(Math.cos(angle) * gear.radius * 0.62, Math.sin(angle) * gear.radius * 0.62);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
+  const viewport = new CanvasViewport(canvas, ctx);
+  const audio = new AudioSynth();
   const levels = [
     { title: "THE ATTIC", requiredSteps: 5, tubeCount: 2, weightCount: 0, pendulumFrequency: 2.4, heatRate: 0.72, pressureSensitivity: 1, targetHeight: 0.74, targetTolerance: 0.035, hazards: [] },
     { title: "CLOCKTOWER", requiredSteps: 6, tubeCount: 2, weightCount: 2, pendulumFrequency: 3, heatRate: 0.82, pressureSensitivity: 1.15, targetHeight: 0.74, targetTolerance: 0.03, hazards: ["weights", "valveJamming"] },
@@ -26,12 +192,12 @@
   let level = levels[0];
   const tubes = [];
   const weights = [];
-  const dustPuffs = [];
-  const bubbles = [];
-  const steamParticles = [];
-  const glassShards = [];
-  const sparks = [];
-  const popups = [];
+  const dustPuffs = new ParticlePool();
+  const bubbles = new ParticlePool();
+  const steamParticles = new ParticlePool();
+  const glassShards = new ParticlePool();
+  const sparks = new ParticlePool();
+  const popups = new ParticlePool();
   let state = State.MENU;
   let pressure = 0;
   let elapsed = 0;
@@ -44,7 +210,6 @@
   let pendulumCentered = true;
   let valveFlash = 0;
   let valveJammed = false;
-  let audioContext = null;
   let tickTimer = 0;
   let tickIndex = 0;
   let overheatShown = false;
@@ -91,7 +256,7 @@
       const flowRates = (staggered ? [0.86, 0.62, 1.12] : [1, 1]).map((rate) => rate * thinAir);
       const heatResponses = staggered ? [0.92, 0.72, 1.14] : [1, 1];
       const coolingRates = staggered ? [0.22, 0.13, 0.32] : [0.3, 0.3];
-      tubes.push({
+      tubes.push(new BarometricTube({
         name: String.fromCharCode(65 + i),
         x: column.x,
         top: column.top,
@@ -106,7 +271,7 @@
         heat: 0,
         held: false,
         soundTimer: 0
-      });
+      }));
     }
     weights.length = 0;
     const weightPositions = level.weightCount === 4 ? [250, 550, 300, 500] : [260, 540, 230];
@@ -114,7 +279,7 @@
     const warningOffsets = [0, 1.65, 3.1, 4.7];
     for (let i = 0; i < level.weightCount; i += 1) {
       const period = weightPeriods[i];
-      weights.push({
+      weights.push(new CuckooWeight({
         x: weightPositions[i],
         baseX: weightPositions[i],
         jamsValve: level.hazards.includes("valveJamming") && i === 1,
@@ -130,7 +295,7 @@
         holdDuration: 0.62,
         retractDuration: 0.82,
         dropping: false
-      });
+      }));
     }
   }
 
@@ -336,12 +501,10 @@
       ctx.textAlign = "left";
       ctx.fillText("HIGH BELFRY · THIN AIR", 27, 38);
     }
-    if (!grandmaster) {
-      ctx.fillStyle = "#e2cfad";
-      ctx.font = "10px Georgia";
-      ctx.textAlign = "left";
-      ctx.fillText(`PRECISION x${precisionMultiplier.toFixed(2)} · STREAK ${precisionStreak}`, 27, 56);
-    }
+    ctx.fillStyle = "#e2cfad";
+    ctx.font = "10px Georgia";
+    ctx.textAlign = "left";
+    ctx.fillText(`PRECISION x${precisionMultiplier.toFixed(2)} · STREAK ${precisionStreak}`, 27, 56);
 
     function drawGears() {
       if (!level.hazards.includes("gears")) return;
@@ -349,37 +512,7 @@
         { x: 208, y: 302, radius: 116, speed: 0.12 },
         { x: 626, y: 278, radius: 154, speed: -0.085 },
         { x: 583, y: 472, radius: 67, speed: 0.2 }
-      ].forEach((gear) => {
-        ctx.save();
-        ctx.translate(gear.x, gear.y);
-        ctx.rotate(elapsed * gear.speed);
-        ctx.fillStyle = "rgba(10, 9, 15, .55)";
-        ctx.strokeStyle = "rgba(6, 5, 10, .72)";
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        for (let tooth = 0; tooth < 48; tooth += 1) {
-          const angle = tooth / 48 * Math.PI * 2;
-          const radius = tooth % 4 < 2 ? gear.radius : gear.radius * 0.88;
-          const x = Math.cos(angle) * radius;
-          const y = Math.sin(angle) * radius;
-          if (tooth === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(6, 5, 10, .58)";
-        ctx.lineWidth = 12;
-        ctx.beginPath();
-        ctx.arc(0, 0, gear.radius * 0.62, 0, Math.PI * 2);
-        for (let spoke = 0; spoke < 8; spoke += 1) {
-          const angle = spoke / 8 * Math.PI * 2;
-          ctx.moveTo(Math.cos(angle) * gear.radius * 0.12, Math.sin(angle) * gear.radius * 0.12);
-          ctx.lineTo(Math.cos(angle) * gear.radius * 0.62, Math.sin(angle) * gear.radius * 0.62);
-        }
-        ctx.stroke();
-        ctx.restore();
-      });
+      ].forEach((gear) => CanvasAssets.drawGear(ctx, gear, elapsed));
     }
 
     ctx.fillStyle = "#21150f";
@@ -505,178 +638,6 @@
         ctx.fillRect(tube.x + 6, bottom - liquidHeight, tubeWidth - 12, 3);
       }
 
-      function drawWeights() {
-        weights.forEach((weight) => {
-          if (weight.swinging) return;
-          const visualX = weight.x + (weight.warning ? Math.sin(elapsed * 55 + weight.baseX) * 2 : 0);
-          const links = Math.max(2, Math.floor((weight.y - weight.baseY) / 13));
-          ctx.strokeStyle = "#554a3b";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(weight.baseX, weight.baseY);
-          ctx.lineTo(visualX, weight.y - 12);
-          ctx.stroke();
-          for (let link = 0; link < links; link += 1) {
-            const linkY = weight.baseY + link * 13;
-            const progress = (linkY - weight.baseY) / Math.max(1, weight.y - weight.baseY);
-            const linkX = weight.baseX + (visualX - weight.baseX) * progress;
-            ctx.strokeStyle = "#b29a6d";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.ellipse(linkX, linkY, 3, 5, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-
-          function drawThermalBleed() {
-            if (!level.hazards.includes("thermalBleed") || tubes.length < 3 || tubes[1].heat <= 0.55) return;
-            const intensity = Math.min(1, (tubes[1].heat - 0.55) / 0.45);
-            ctx.save();
-            ctx.strokeStyle = `rgba(255, 123, 48, ${intensity * 0.72})`;
-            ctx.lineWidth = 3;
-            ctx.shadowColor = "#ff7d31";
-            ctx.shadowBlur = 12;
-            ctx.beginPath();
-            ctx.moveTo(398, 258);
-            ctx.quadraticCurveTo(356, 227, 324, 246);
-            ctx.moveTo(402, 258);
-            ctx.quadraticCurveTo(444, 227, 476, 246);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          function drawSwingingWeight() {
-            const weight = weights.find((entity) => entity.swinging);
-            if (!weight) return;
-            const anchorX = 400;
-            const anchorY = 80;
-            ctx.strokeStyle = "#b29a6d";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(anchorX, anchorY);
-            ctx.lineTo(weight.x, weight.y - 12);
-            ctx.stroke();
-            const links = 18;
-            for (let i = 1; i < links; i += 1) {
-              const progress = i / links;
-              ctx.strokeStyle = "#c0aa7a";
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.ellipse(anchorX + (weight.x - anchorX) * progress, anchorY + (weight.y - 12 - anchorY) * progress, 3, 5, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            ctx.fillStyle = "#35312b";
-            ctx.strokeStyle = "#c6a96a";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(weight.x - 16, weight.y - 10);
-            ctx.lineTo(weight.x - 11, weight.y - 25);
-            ctx.lineTo(weight.x, weight.y - 33);
-            ctx.lineTo(weight.x + 11, weight.y - 25);
-            ctx.lineTo(weight.x + 16, weight.y - 10);
-            ctx.lineTo(weight.x + 9, weight.y + 10);
-            ctx.lineTo(weight.x, weight.y + 16);
-            ctx.lineTo(weight.x - 9, weight.y + 10);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          }
-
-          function drawBelfryDoors() {
-            if (!level.hazards.includes("drafts")) return;
-            [205, 595].forEach((x, index) => {
-              ctx.fillStyle = "#201a23";
-              ctx.fillRect(x - 24, 208, 48, 62);
-              ctx.strokeStyle = "#bba77e";
-              ctx.lineWidth = 2;
-              ctx.strokeRect(x - 24, 208, 48, 62);
-              ctx.save();
-              ctx.translate(x, 210);
-              ctx.rotate((index === 0 ? -1 : 1) * (gustActive ? 0.95 : 0));
-              ctx.fillStyle = gustActive ? "#7f92a8" : "#4c4054";
-              ctx.fillRect(-21, 0, 42, 58);
-              ctx.strokeStyle = "#d1c099";
-              ctx.strokeRect(-21, 0, 42, 58);
-              ctx.restore();
-            });
-            if (gustActive) {
-              ctx.strokeStyle = "rgba(206, 230, 250, .55)";
-              ctx.lineWidth = 2;
-              for (let i = 0; i < 5; i += 1) {
-                const y = 250 + i * 36;
-                ctx.beginPath();
-                ctx.moveTo(580, y);
-                ctx.quadraticCurveTo(420, y - 25, 260, y + 7);
-                ctx.stroke();
-              }
-            }
-            if (shielding) {
-              ctx.strokeStyle = "rgba(129, 210, 235, .8)";
-              ctx.lineWidth = 3;
-              ctx.strokeRect(283, 183, 234, 299);
-              ctx.fillStyle = "#a8e7f2";
-              ctx.font = "10px Georgia";
-              ctx.textAlign = "center";
-              ctx.fillText("SHIELDED", 400, 193);
-            }
-          }
-
-          if (weight.warning) {
-            ctx.save();
-            ctx.shadowColor = "#ffd76b";
-            ctx.shadowBlur = 14;
-            ctx.strokeStyle = "#ffe08b";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(visualX, weight.y - 5, 23 + Math.sin(elapsed * 13) * 2, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.fillStyle = "#302e2a";
-          ctx.strokeStyle = "#a18a62";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(visualX - 16, weight.y - 10);
-          ctx.lineTo(visualX - 11, weight.y - 25);
-          ctx.lineTo(visualX, weight.y - 33);
-          ctx.lineTo(visualX + 11, weight.y - 25);
-          ctx.lineTo(visualX + 16, weight.y - 10);
-          ctx.lineTo(visualX + 9, weight.y + 10);
-          ctx.lineTo(visualX, weight.y + 16);
-          ctx.lineTo(visualX - 9, weight.y + 10);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "#c5a666";
-          ctx.beginPath();
-          ctx.arc(visualX, weight.y - 11, 3, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      function drawDust() {
-        dustPuffs.forEach((puff) => {
-          ctx.fillStyle = `rgba(191, 157, 111, ${Math.max(0, puff.life / puff.maxLife) * 0.55})`;
-          ctx.beginPath();
-          ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      function spawnWeightDust(weight) {
-        for (let puff = 0; puff < 8; puff += 1) {
-          dustPuffs.push({
-            x: weight.baseX + (Math.random() - 0.5) * 34,
-            y: weight.baseY - 5,
-            vx: (Math.random() - 0.5) * 28,
-            vy: Math.random() * 18,
-            radius: 2 + Math.random() * 4,
-            life: 0.55 + Math.random() * 0.35,
-            maxLife: 0.9
-          });
-        }
-      }
-
       ctx.fillStyle = "#e9c987";
       ctx.font = "bold 12px Georgia";
       ctx.textAlign = "center";
@@ -725,6 +686,156 @@
 
   function getCarriageY(step) {
     return 432 - step / level.requiredSteps * 234;
+  }
+
+  function getBurnerIndex(x, y) {
+    return tubes.findIndex((tube) => {
+      const burnerY = tube.bottom + 73;
+      return x >= tube.x - 10 && x <= tube.x + tube.width + 10 &&
+        y >= burnerY - 18 && y <= burnerY + 18;
+    });
+  }
+
+  function drawWeights() {
+    weights.forEach((weight) => {
+      if (weight.swinging) return;
+      const visualX = weight.x + (weight.warning ? Math.sin(elapsed * 55 + weight.baseX) * 2 : 0);
+      const links = Math.max(2, Math.floor((weight.y - weight.baseY) / 13));
+      ctx.strokeStyle = "#554a3b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(weight.baseX, weight.baseY);
+      ctx.lineTo(visualX, weight.y - 12);
+      ctx.stroke();
+      for (let link = 0; link < links; link += 1) {
+        const linkY = weight.baseY + link * 13;
+        const progress = (linkY - weight.baseY) / Math.max(1, weight.y - weight.baseY);
+        const linkX = weight.baseX + (visualX - weight.baseX) * progress;
+        ctx.strokeStyle = "#b29a6d";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(linkX, linkY, 3, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (weight.warning) {
+        ctx.save();
+        ctx.shadowColor = "#ffd76b";
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = "#ffe08b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(visualX, weight.y - 5, 23 + Math.sin(elapsed * 13) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      CanvasAssets.drawPinecone(ctx, visualX, weight.y, "#302e2a");
+      ctx.fillStyle = "#c5a666";
+      ctx.beginPath();
+      ctx.arc(visualX, weight.y - 11, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawThermalBleed() {
+    if (!level.hazards.includes("thermalBleed") || tubes.length < 3 || tubes[1].heat <= 0.55) return;
+    const intensity = Math.min(1, (tubes[1].heat - 0.55) / 0.45);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 123, 48, ${intensity * 0.72})`;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#ff7d31";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(398, 258);
+    ctx.quadraticCurveTo(356, 227, 324, 246);
+    ctx.moveTo(402, 258);
+    ctx.quadraticCurveTo(444, 227, 476, 246);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSwingingWeight() {
+    const weight = weights.find((entity) => entity.swinging);
+    if (!weight) return;
+    const anchorX = 400;
+    const anchorY = 80;
+    ctx.strokeStyle = "#b29a6d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, anchorY);
+    ctx.lineTo(weight.x, weight.y - 12);
+    ctx.stroke();
+    const links = 18;
+    for (let i = 1; i < links; i += 1) {
+      const progress = i / links;
+      ctx.strokeStyle = "#c0aa7a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(anchorX + (weight.x - anchorX) * progress, anchorY + (weight.y - 12 - anchorY) * progress, 3, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    CanvasAssets.drawPinecone(ctx, weight.x, weight.y, "#35312b");
+  }
+
+  function drawBelfryDoors() {
+    if (!level.hazards.includes("drafts")) return;
+    [205, 595].forEach((x, index) => {
+      ctx.fillStyle = "#201a23";
+      ctx.fillRect(x - 24, 208, 48, 62);
+      ctx.strokeStyle = "#bba77e";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 24, 208, 48, 62);
+      ctx.save();
+      ctx.translate(x, 210);
+      ctx.rotate((index === 0 ? -1 : 1) * (gustActive ? 0.95 : 0));
+      ctx.fillStyle = gustActive ? "#7f92a8" : "#4c4054";
+      ctx.fillRect(-21, 0, 42, 58);
+      ctx.strokeStyle = "#d1c099";
+      ctx.strokeRect(-21, 0, 42, 58);
+      ctx.restore();
+    });
+    if (gustActive) {
+      ctx.strokeStyle = "rgba(206, 230, 250, .55)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i += 1) {
+        const y = 250 + i * 36;
+        ctx.beginPath();
+        ctx.moveTo(580, y);
+        ctx.quadraticCurveTo(420, y - 25, 260, y + 7);
+        ctx.stroke();
+      }
+    }
+    if (shielding) {
+      ctx.strokeStyle = "rgba(129, 210, 235, .8)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(283, 183, 234, 299);
+      ctx.fillStyle = "#a8e7f2";
+      ctx.font = "10px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText("SHIELDED", 400, 193);
+    }
+  }
+
+  function drawDust() {
+    dustPuffs.forEach((puff) => {
+      ctx.fillStyle = `rgba(191, 157, 111, ${Math.max(0, puff.life / puff.maxLife) * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function spawnWeightDust(weight) {
+    for (let puff = 0; puff < 8; puff += 1) {
+      dustPuffs.push({
+        x: weight.baseX + (Math.random() - 0.5) * 34,
+        y: weight.baseY - 5,
+        vx: (Math.random() - 0.5) * 28,
+        vy: Math.random() * 18,
+        radius: 2 + Math.random() * 4,
+        life: 0.55 + Math.random() * 0.35,
+        maxLife: 0.9
+      });
+    }
   }
 
   function drawGauge() {
@@ -906,7 +1017,7 @@
           tube.level = Math.max(0.04, tube.level - 0.12 * delta);
         });
       }
-      if (previousGust !== gustActive && gustActive) playTone(190, 0.45, "sawtooth", 0.035, 90);
+      if (previousGust !== gustActive && gustActive) audio.tone(190, 0.45, "sawtooth", 0.035, 90);
     }
     if (level.hazards.includes("cascade")) {
       cascadeClock = (cascadeClock + delta) % 24;
@@ -1000,7 +1111,7 @@
     tickTimer += delta;
     if (tickTimer >= 0.62) {
       tickTimer %= 0.62;
-      playTone(tickIndex++ % 2 === 0 ? 168 : 142, 0.055, "triangle", 0.045, 112);
+      audio.tone(tickIndex++ % 2 === 0 ? 168 : 142, 0.055, "triangle", 0.045, 112);
     }
     const heating = tubes.some((tube) => tube.held);
     tubes.forEach((tube) => {
@@ -1009,7 +1120,7 @@
         tube.soundTimer += delta;
         if (tube.soundTimer >= 0.3) {
           tube.soundTimer = 0;
-          playTone(210 + tube.heat * 260, 0.12, "sine", 0.028, 160 + tube.heat * 440);
+          audio.tone(210 + tube.heat * 260, 0.12, "sine", 0.028, 160 + tube.heat * 440);
         }
         tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * tube.flowRate * delta);
         pressure = Math.min(100, pressure + (6 + tube.heat * 10) * level.pressureSensitivity * delta);
@@ -1234,7 +1345,7 @@
   function handleChime() {
     if (state !== State.PLAYING) return;
     const tube = tubes[nextNodeIndex];
-    if (Math.abs(tube.level - tube.target) > level.targetTolerance || !pendulumCentered) {
+    if (!tube.isCalibrated(level.targetTolerance) || !pendulumCentered) {
       pressure = Math.min(100, pressure + 20 * level.pressureSensitivity);
       precisionStreak = 0;
       precisionMultiplier = 1;
@@ -1243,20 +1354,13 @@
       return;
     }
 
-    function getBurnerIndex(x, y) {
-      return tubes.findIndex((tube) => {
-        const burnerY = tube.bottom + 73;
-        return x >= tube.x - 10 && x <= tube.x + tube.width + 10 &&
-          y >= burnerY - 18 && y <= burnerY + 18;
-      });
-    }
-
     const nextCarriageY = getCarriageY(elevationStep + 1);
-    const blocked = weights.some((weight) =>
-      weight.y > 120 &&
-      weight.x + 18 > 260 && weight.x - 18 < 540 &&
-      weight.y + 20 >= nextCarriageY - 5 &&
-      weight.y - 20 <= nextCarriageY + 5
+    const carriage = { x: 260, y: nextCarriageY - 5, width: 280, height: 10 };
+    const blocked = weights.some((weight) => weight.y > 120 &&
+      Collision.intersectsAabb(
+        { x: weight.x - 18, y: weight.y - 20, width: 36, height: 40 },
+        carriage
+      )
     );
     if (blocked) {
       pressure = Math.min(100, pressure + 35 * level.pressureSensitivity);
@@ -1285,8 +1389,8 @@
     }
     nextNodeIndex = (nextNodeIndex + 1) % tubes.length;
     pressure = Math.max(0, pressure - 8);
-    playTone(620, 0.28, "sine", 0.12, 880);
-    window.setTimeout(() => playTone(784, 0.36, "sine", 0.1, 1047), 170);
+    audio.tone(620, 0.28, "sine", 0.12, 880);
+    window.setTimeout(() => audio.tone(784, 0.36, "sine", 0.1, 1047), 170);
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
@@ -1309,7 +1413,7 @@
       tube.held = false;
     });
     valveFlash = 0.35;
-    playSteamHiss();
+    audio.hiss();
     for (let i = 0; i < 24; i += 1) {
       steamParticles.push({
         x: 400 + (Math.random() - 0.5) * 18,
@@ -1368,7 +1472,7 @@
   }
 
   function startGame() {
-    ensureAudio();
+    audio.resume();
     if (state === State.MENU) {
       configureLevel(selectedLevel);
       elevationStep = 0;
@@ -1384,12 +1488,12 @@
       valveFlash = 0;
       levelTransition = 0;
       runStartedAt = elapsed;
-      bubbles.length = 0;
-      steamParticles.length = 0;
-      dustPuffs.length = 0;
-      glassShards.length = 0;
-      sparks.length = 0;
-      popups.length = 0;
+      bubbles.clear();
+      steamParticles.clear();
+      dustPuffs.clear();
+      glassShards.clear();
+      sparks.clear();
+      popups.clear();
       tickTimer = 0;
     }
     state = State.PLAYING;
@@ -1411,12 +1515,12 @@
     pendulumAngle = 0;
     pendulumCentered = true;
     configureLevel(currentLevel);
-    bubbles.length = 0;
-    steamParticles.length = 0;
-    dustPuffs.length = 0;
-    glassShards.length = 0;
-    sparks.length = 0;
-    popups.length = 0;
+    bubbles.clear();
+    steamParticles.clear();
+    dustPuffs.clear();
+    glassShards.clear();
+    sparks.clear();
+    popups.clear();
     tickTimer = 0;
   }
 
@@ -1429,53 +1533,6 @@
     overheatShown = false;
     levelTransition = 0.9;
     state = State.PLAYING;
-  }
-
-  function ensureAudio() {
-    if (audioContext) {
-      if (audioContext.state === "suspended") audioContext.resume();
-      return;
-    }
-    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    audioContext = new AudioContextConstructor();
-    audioContext.resume();
-  }
-
-  function playTone(frequency, duration, type, volume, slideTo) {
-    if (!audioContext) return;
-    const now = audioContext.currentTime;
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, now);
-    if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    oscillator.connect(gain);
-    gain.connect(audioContext.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration);
-  }
-
-  function playSteamHiss() {
-    if (!audioContext) return;
-    const duration = 0.5;
-    const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < channel.length; i += 1) channel[i] = Math.random() * 2 - 1;
-    const source = audioContext.createBufferSource();
-    const filter = audioContext.createBiquadFilter();
-    const gain = audioContext.createGain();
-    source.buffer = buffer;
-    filter.type = "highpass";
-    filter.frequency.value = 950;
-    gain.gain.setValueAtTime(0.09, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(audioContext.destination);
-    source.start();
   }
 
   function releaseBurners() {
@@ -1521,9 +1578,7 @@
   });
   canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
-      const rect = canvas.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * WIDTH / rect.width;
-      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      const { x, y } = viewport.pointFromEvent(event);
       if (y >= 451 && y <= 493 && x >= 213) {
         const index = Math.floor((x - 213) / 75);
         if (index >= 0 && index < levels.length && x < 213 + levels.length * 75) {
@@ -1543,9 +1598,7 @@
       state = State.MENU;
       selectedLevel = 1;
     } else if (state === State.PLAYING) {
-      const rect = canvas.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * WIDTH / rect.width;
-      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      const { x, y } = viewport.pointFromEvent(event);
       if (x > 365 && x < 435 && y > 115 && y < 169) {
         activateReliefValve();
         return;
@@ -1555,9 +1608,7 @@
   });
   canvas.addEventListener("pointerdown", (event) => {
     if (state !== State.PLAYING) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * WIDTH / rect.width;
-    const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+    const { x, y } = viewport.pointFromEvent(event);
     const tubeIndex = getBurnerIndex(x, y);
     if (tubeIndex >= 0) tubes[tubeIndex].held = true;
     canvas.setPointerCapture(event.pointerId);
