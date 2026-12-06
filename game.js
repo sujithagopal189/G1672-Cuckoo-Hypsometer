@@ -18,6 +18,7 @@
     { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false }
   ];
   const bubbles = [];
+  const steamParticles = [];
   const glassShards = [];
   let state = State.MENU;
   let pressure = 0;
@@ -26,6 +27,7 @@
   let elevationStep = 0;
   let pendulumAngle = 0;
   let pendulumCentered = true;
+  let valveFlash = 0;
 
   function drawMenu() {
     ctx.fillStyle = "#281a13";
@@ -306,7 +308,45 @@
     ctx.fillText("PRESSURE", x, y + 46);
   }
 
+  function drawReliefValve() {
+    ctx.fillStyle = "#5b3b20";
+    ctx.fillRect(376, 146, 48, 20);
+    ctx.strokeStyle = "#d4ad67";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(400, 151);
+    ctx.lineTo(400, 132);
+    ctx.moveTo(385, 132);
+    ctx.lineTo(415, 132);
+    ctx.stroke();
+    ctx.fillStyle = valveFlash > 0 ? "#fff0c1" : "#c89445";
+    ctx.beginPath();
+    ctx.arc(400, 132, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ead3a6";
+    ctx.font = "9px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText("R · RELIEF", 400, 122);
+  }
+
+  function drawSteam() {
+    steamParticles.forEach((particle) => {
+      ctx.fillStyle = `rgba(246, 248, 238, ${Math.max(0, particle.life / particle.maxLife) * 0.6})`;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
   function update(delta) {
+    valveFlash = Math.max(0, valveFlash - delta);
+    for (let i = steamParticles.length - 1; i >= 0; i -= 1) {
+      const particle = steamParticles[i];
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      particle.life -= delta;
+      if (particle.life <= 0) steamParticles.splice(i, 1);
+    }
     if (state === State.GAME_OVER) {
       glassShards.forEach((shard) => {
         shard.x += shard.vx * delta;
@@ -465,6 +505,28 @@
     tube.held = false;
   }
 
+  function activateReliefValve() {
+    if (state !== State.PLAYING) return;
+    pressure = Math.max(0, pressure - 38);
+    tubes.forEach((tube) => {
+      tube.heat *= 0.62;
+      tube.level = Math.max(0.04, tube.level - 0.035);
+      tube.held = false;
+    });
+    valveFlash = 0.35;
+    for (let i = 0; i < 24; i += 1) {
+      steamParticles.push({
+        x: 400 + (Math.random() - 0.5) * 18,
+        y: 145,
+        vx: (Math.random() - 0.5) * 34,
+        vy: -24 - Math.random() * 48,
+        size: 5 + Math.random() * 10,
+        life: 0.65 + Math.random() * 0.7,
+        maxLife: 1.35
+      });
+    }
+  }
+
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (state === State.MENU) {
@@ -473,8 +535,10 @@
       drawAttic();
       drawRig();
       drawGauge();
+      drawReliefValve();
       drawPendulum();
       drawBubbles();
+      drawSteam();
       drawGlassShatter();
     }
   }
@@ -508,6 +572,7 @@
       event.preventDefault();
       handleChime();
     }
+    if (event.code === "KeyR" && !event.repeat) activateReliefValve();
   });
   window.addEventListener("keyup", (event) => {
     if (event.code === "Digit1") tubes[0].held = false;
@@ -520,6 +585,10 @@
       const rect = canvas.getBoundingClientRect();
       const x = (event.clientX - rect.left) * WIDTH / rect.width;
       const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      if (x > 365 && x < 435 && y > 115 && y < 169) {
+        activateReliefValve();
+        return;
+      }
       const clickedBurner = y > 478 && y < 523 &&
         ((x > 315 && x < 386) || (x > 420 && x < 491));
       if (!clickedBurner) handleChime();
