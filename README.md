@@ -12,7 +12,9 @@ because browsers require a user gesture before starting Web Audio.
 
 ## Controls
 
-- **Enter** or click the canvas: start or retry.
+- **Enter**: begin the selected level, continue after a level, or retry.
+- **1–5** on the title screen: select a level; click a level tile to select it.
+- **Click the canvas** on the title screen: begin the selected level.
 - **Hold 1 / 2**: heat node A / node B.
 - **Hold the matching burner** at the bottom of the instrument with the mouse:
   heat that node.
@@ -20,6 +22,8 @@ because browsers require a user gesture before starting Web Audio.
 - **R** or click the relief valve above the instrument: vent pressure and cool
   the columns slightly.
 - **Hold Shift** in Level 4: brace the rig against the belfry cross-drafts.
+- **Enter** or click after the finale: return to the level selector and review
+  the run time and precision rating.
 
 The required node alternates after each successful capture. Bring its amber
 liquid into the green calibration line, then chime while the pendulum is inside

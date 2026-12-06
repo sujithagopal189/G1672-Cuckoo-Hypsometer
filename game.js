@@ -8,7 +8,8 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
-    GAME_OVER: "GAME_OVER"
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
   });
 
   const canvas = document.querySelector("#game");
@@ -21,6 +22,7 @@
     { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, weightCount: 4, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, thinAir: 1.28, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
   ];
   let currentLevel = 1;
+  let selectedLevel = 1;
   let level = levels[0];
   const tubes = [];
   const weights = [];
@@ -57,6 +59,8 @@
   let bestPrecisionStreak = 0;
   let totalAccurateReadings = 0;
   let precisionMultiplier = 1;
+  let runStartedAt = 0;
+  let totalStepsCaptured = 0;
 
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
@@ -131,17 +135,114 @@
   }
 
   function drawMenu() {
-    ctx.fillStyle = "#281a13";
+    const backdrop = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    backdrop.addColorStop(0, "#49301f");
+    backdrop.addColorStop(1, "#17100d");
+    ctx.fillStyle = backdrop;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "rgba(12, 8, 7, .45)";
+    ctx.beginPath();
+    ctx.arc(400, 294, 124, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#92683b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(400, 294, 116, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let gear = 0; gear < 12; gear += 1) {
+      const angle = gear / 12 * Math.PI * 2 + elapsed * 0.18;
+      ctx.fillStyle = "#c29a5a";
+      ctx.beginPath();
+      ctx.arc(400 + Math.cos(angle) * 107, 294 + Math.sin(angle) * 107, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const menuBobX = 400 + Math.sin(elapsed * 1.5) * 53;
+    const menuBobY = 294 + Math.cos(elapsed * 1.5) * 53;
+    ctx.strokeStyle = "#d0ad6c";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(400, 241);
+    ctx.lineTo(menuBobX, menuBobY);
+    ctx.stroke();
+    ctx.fillStyle = "#e1b45d";
+    ctx.beginPath();
+    ctx.arc(menuBobX, menuBobY, 10, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#f3d9aa";
     ctx.textAlign = "center";
-    ctx.font = "bold 38px Georgia";
-    ctx.fillText("THE CUCKOO HYPSOMETER", WIDTH / 2, 220);
+    ctx.font = "bold 34px Georgia";
+    ctx.fillText("THE CUCKOO HYPSOMETER", WIDTH / 2, 89);
     ctx.fillStyle = "#d4b782";
-    ctx.font = "18px Georgia";
-    ctx.fillText("A clockmaker's elevation puzzle", WIDTH / 2, 262);
     ctx.font = "16px Georgia";
-    ctx.fillText("Press ENTER or click to begin", WIDTH / 2, 354);
+    ctx.fillText("A clockmaker's elevation puzzle", WIDTH / 2, 119);
+    ctx.fillStyle = "#f3d9aa";
+    ctx.font = "14px Georgia";
+    ctx.fillText("CHOOSE YOUR ASCENT", WIDTH / 2, 438);
+    const selectorX = 213;
+    for (let i = 0; i < levels.length; i += 1) {
+      const x = selectorX + i * 75;
+      ctx.fillStyle = selectedLevel === i + 1 ? "#a97639" : "rgba(28, 19, 14, .9)";
+      ctx.fillRect(x, 451, 66, 42);
+      ctx.strokeStyle = selectedLevel === i + 1 ? "#ffe09a" : "#755434";
+      ctx.lineWidth = selectedLevel === i + 1 ? 2 : 1;
+      ctx.strokeRect(x, 451, 66, 42);
+      ctx.fillStyle = "#f3dfb9";
+      ctx.font = "bold 13px Georgia";
+      ctx.fillText(String(i + 1), x + 33, 477);
+    }
+    ctx.fillStyle = "#e8c987";
+    ctx.font = "12px Georgia";
+    ctx.fillText(levels[selectedLevel - 1].title, WIDTH / 2, 511);
+    ctx.fillStyle = "#c28f50";
+    ctx.fillRect(316, 526, 168, 36);
+    ctx.strokeStyle = "#f0d7a8";
+    ctx.strokeRect(316, 526, 168, 36);
+    ctx.fillStyle = "#20150f";
+    ctx.font = "bold 16px Georgia";
+    ctx.fillText("BEGIN ASCENT", WIDTH / 2, 550);
+    ctx.fillStyle = "#d4b782";
+    ctx.font = "12px Georgia";
+    ctx.fillText("Press 1–5 to select · ENTER to begin · Click a level or BEGIN ASCENT", WIDTH / 2, 583);
+  }
+
+  function drawVictoryScreen() {
+    ctx.fillStyle = "rgba(14, 11, 12, .88)";
+    ctx.fillRect(80, 90, 640, 420);
+    ctx.strokeStyle = "#e3c27b";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(80, 90, 640, 420);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff0bc";
+    ctx.font = "bold 38px Georgia";
+    ctx.fillText("GRANDMASTER ASCENT", 400, 166);
+    ctx.fillStyle = "#e7d5b5";
+    ctx.font = "18px Georgia";
+    ctx.fillText("The five clocks sing in perfect time.", 400, 206);
+    const totalTime = Math.max(0, elapsed - runStartedAt);
+    const minutes = Math.floor(totalTime / 60);
+    const seconds = Math.floor(totalTime % 60);
+    const accuracy = totalStepsCaptured ? totalAccurateReadings / totalStepsCaptured : 0;
+    const rating = accuracy >= 0.8 ? "S" : accuracy >= 0.6 ? "A" : accuracy >= 0.4 ? "B" : "C";
+    ctx.fillStyle = "#f2d69a";
+    ctx.font = "bold 23px Georgia";
+    ctx.fillText(`TIME  ${minutes}:${String(seconds).padStart(2, "0")}`, 400, 286);
+    ctx.fillText(`PRECISION RATING  ${rating}`, 400, 326);
+    ctx.fillStyle = "#cdb78c";
+    ctx.font = "15px Georgia";
+    ctx.fillText(`${totalStepsCaptured} readings · ${totalAccurateReadings} dead-center · best streak ${bestPrecisionStreak}`, 400, 368);
+    for (let star = 0; star < 12; star += 1) {
+      const angle = star / 12 * Math.PI * 2 + elapsed * 0.3;
+      const radius = 175 + Math.sin(elapsed * 2 + star) * 10;
+      ctx.fillStyle = "#ffda79";
+      ctx.beginPath();
+      ctx.arc(400 + Math.cos(angle) * radius, 300 + Math.sin(angle) * radius, 2 + star % 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#f0d7a8";
+    ctx.font = "14px Georgia";
+    ctx.fillText("Press ENTER or click to return to the level selector", 400, 452);
   }
 
   function drawAttic() {
@@ -1166,6 +1267,7 @@
     }
 
     elevationStep = Math.min(level.requiredSteps, elevationStep + 1);
+    totalStepsCaptured += 1;
     addPopup("+1 STEP", 400, 270, "#ffe08b");
     if (Math.abs(pendulumAngle) <= 0.04) {
       precisionStreak += 1;
@@ -1188,7 +1290,9 @@
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
-    if (elevationStep === level.requiredSteps) state = State.LEVEL_COMPLETE;
+    if (elevationStep === level.requiredSteps) {
+      state = currentLevel === levels.length ? State.VICTORY : State.LEVEL_COMPLETE;
+    }
   }
 
   function activateReliefValve() {
@@ -1244,7 +1348,8 @@
       drawSparks();
       drawGlassShatter();
       drawPopups();
-      drawHUD();
+      if (state === State.VICTORY) drawVictoryScreen();
+      else drawHUD();
     }
     if (levelTransition > 0) {
       ctx.fillStyle = `rgba(15, 9, 6, ${levelTransition / 0.9 * 0.78})`;
@@ -1259,17 +1364,40 @@
     elapsed += delta;
     update(delta);
     draw(delta);
-    configureLevel(currentLevel);
     requestAnimationFrame(frame);
   }
 
   function startGame() {
     ensureAudio();
+    if (state === State.MENU) {
+      configureLevel(selectedLevel);
+      elevationStep = 0;
+      nextNodeIndex = 0;
+      pressure = 0;
+      precisionStreak = 0;
+      bestPrecisionStreak = 0;
+      totalAccurateReadings = 0;
+      totalStepsCaptured = 0;
+      precisionMultiplier = 1;
+      overheatShown = false;
+      carriageBounce = 0;
+      valveFlash = 0;
+      levelTransition = 0;
+      runStartedAt = elapsed;
+      bubbles.length = 0;
+      steamParticles.length = 0;
+      dustPuffs.length = 0;
+      glassShards.length = 0;
+      sparks.length = 0;
+      popups.length = 0;
+      tickTimer = 0;
+    }
     state = State.PLAYING;
   }
 
   function resetGame() {
     state = State.MENU;
+    selectedLevel = currentLevel;
     pressure = 0;
     elevationStep = 0;
     nextNodeIndex = 0;
@@ -1277,6 +1405,8 @@
     precisionStreak = 0;
     bestPrecisionStreak = 0;
     totalAccurateReadings = 0;
+    totalStepsCaptured = 0;
+    runStartedAt = 0;
     precisionMultiplier = 1;
     pendulumAngle = 0;
     pendulumCentered = true;
@@ -1292,6 +1422,7 @@
 
   function advanceLevel() {
     configureLevel(currentLevel + 1);
+    selectedLevel = currentLevel;
     elevationStep = 0;
     nextNodeIndex = 0;
     pressure = 0;
@@ -1354,6 +1485,9 @@
   }
 
   window.addEventListener("keydown", (event) => {
+    if (state === State.MENU && /^Digit[1-5]$/.test(event.code)) {
+      selectedLevel = Number(event.code.slice(-1));
+    }
     if (event.code === "Enter" && state === State.MENU) {
       startGame();
     } else if (event.code === "Enter" && (state === State.GAME_OVER || state === State.LEVEL_COMPLETE)) {
@@ -1363,6 +1497,9 @@
         resetGame();
         startGame();
       }
+    } else if (event.code === "Enter" && state === State.VICTORY) {
+      state = State.MENU;
+      selectedLevel = 1;
     }
     if (/^Digit[1-3]$/.test(event.code) && state === State.PLAYING) {
       const tubeIndex = Number(event.code.slice(-1)) - 1;
@@ -1384,6 +1521,16 @@
   });
   canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * WIDTH / rect.width;
+      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      if (y >= 451 && y <= 493 && x >= 213) {
+        const index = Math.floor((x - 213) / 75);
+        if (index >= 0 && index < levels.length && x < 213 + levels.length * 75) {
+          selectedLevel = index + 1;
+          return;
+        }
+      }
       startGame();
     } else if (state === State.GAME_OVER || state === State.LEVEL_COMPLETE) {
       if (state === State.LEVEL_COMPLETE && currentLevel < levels.length) {
@@ -1392,6 +1539,9 @@
         resetGame();
         startGame();
       }
+    } else if (state === State.VICTORY) {
+      state = State.MENU;
+      selectedLevel = 1;
     } else if (state === State.PLAYING) {
       const rect = canvas.getBoundingClientRect();
       const x = (event.clientX - rect.left) * WIDTH / rect.width;
@@ -1419,5 +1569,6 @@
     shielding = false;
   });
 
+  configureLevel(currentLevel);
   requestAnimationFrame(frame);
 })();
