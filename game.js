@@ -43,6 +43,7 @@
   let tickIndex = 0;
   let overheatShown = false;
   let levelTransition = 0;
+  let carriageBounce = 0;
 
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
@@ -63,7 +64,7 @@
     weights.length = 0;
     for (let i = 0; i < level.weightCount; i += 1) {
       weights.push({
-        x: i % 2 === 0 ? 244 : 556,
+        x: i % 2 === 0 ? 260 : 540,
         baseY: 83,
         y: 83,
         maxDrop: 350,
@@ -158,7 +159,8 @@
         ctx.fillText(String(marker * 10), 128, y + 4);
       }
     }
-    const markerY = 491 - elevationStep / level.requiredSteps * 290;
+    const markerY = 491 - elevationStep / level.requiredSteps * 290 +
+      (carriageBounce > 0 ? Math.sin((0.55 - carriageBounce) * 55) * 5 : 0);
     ctx.fillStyle = "#ffcf70";
     ctx.beginPath();
     ctx.moveTo(88, markerY);
@@ -330,6 +332,15 @@
     ctx.font = "11px Georgia";
     ctx.textAlign = "center";
     ctx.fillText("TWIN BAROMETRIC COLUMNS", 400, 461);
+    const carriageY = getCarriageY(elevationStep);
+    ctx.fillStyle = "rgba(242, 195, 106, .72)";
+    ctx.fillRect(269, carriageY - 3, 262, 6);
+    ctx.fillStyle = "#ffdf9a";
+    ctx.fillRect(272, carriageY - 1, 256, 2);
+  }
+
+  function getCarriageY(step) {
+    return 432 - step / level.requiredSteps * 234;
   }
 
   function drawGauge() {
@@ -462,6 +473,7 @@
   function update(delta) {
     valveFlash = Math.max(0, valveFlash - delta);
     levelTransition = Math.max(0, levelTransition - delta);
+    carriageBounce = Math.max(0, carriageBounce - delta);
     for (let i = popups.length - 1; i >= 0; i -= 1) {
       popups[i].y += popups[i].drift * delta;
       popups[i].life -= delta;
@@ -724,14 +736,29 @@
   function handleChime() {
     if (state !== State.PLAYING) return;
     const tube = tubes[nextNodeIndex];
-    if (Math.abs(tube.level - tube.target) > 0.035 || !pendulumCentered) {
-      pressure = Math.min(100, pressure + 20);
+    if (Math.abs(tube.level - tube.target) > level.targetTolerance || !pendulumCentered) {
+      pressure = Math.min(100, pressure + 20 * level.pressureSensitivity);
       addPopup("MISTIMED · +20", 400, 273, "#f3bb70");
       if (pressure >= 100) triggerGlassBreak();
       return;
     }
 
-    elevationStep = Math.min(5, elevationStep + 1);
+    const nextCarriageY = getCarriageY(elevationStep + 1);
+    const blocked = weights.some((weight) =>
+      weight.y > 120 &&
+      weight.x + 18 > 260 && weight.x - 18 < 540 &&
+      weight.y + 20 >= nextCarriageY - 5 &&
+      weight.y - 20 <= nextCarriageY + 5
+    );
+    if (blocked) {
+      pressure = Math.min(100, pressure + 35 * level.pressureSensitivity);
+      carriageBounce = 0.55;
+      addPopup("CARRIAGE BLOCKED · +35", 400, nextCarriageY - 12, "#ff986b");
+      if (pressure >= 100) triggerGlassBreak();
+      return;
+    }
+
+    elevationStep = Math.min(level.requiredSteps, elevationStep + 1);
     addPopup("+1 STEP", 400, 270, "#ffe08b");
     nextNodeIndex = (nextNodeIndex + 1) % tubes.length;
     pressure = Math.max(0, pressure - 8);
