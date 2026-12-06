@@ -13,6 +13,10 @@
 
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
+  const tubes = [
+    { name: "A", x: 326, target: 0.74, level: 0.04, heat: 0, held: false },
+    { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false }
+  ];
   let state = State.MENU;
   let elapsed = 0;
   let previousFrame = 0;
@@ -126,12 +130,102 @@
     ctx.fillText(`ATTIC LEVEL · ${elevationStep * 10} M`, 27, 38);
   }
 
+  function drawRig() {
+    ctx.save();
+    ctx.shadowColor = "#100906";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#28180f";
+    ctx.fillRect(274, 168, 252, 324);
+    ctx.restore();
+
+    const wood = ctx.createLinearGradient(274, 0, 526, 0);
+    wood.addColorStop(0, "#432617");
+    wood.addColorStop(0.18, "#9a6332");
+    wood.addColorStop(0.5, "#4a2d1b");
+    wood.addColorStop(0.82, "#9a6332");
+    wood.addColorStop(1, "#382115");
+    ctx.fillStyle = wood;
+    ctx.fillRect(277, 170, 246, 317);
+    ctx.strokeStyle = "#c19250";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(283, 176, 234, 305);
+    ctx.strokeStyle = "rgba(227, 177, 105, .38)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(290, 183, 220, 291);
+
+    tubes.forEach((tube) => {
+      const top = 198;
+      const bottom = 432;
+      const tubeWidth = 45;
+      const liquidHeight = (bottom - top) * tube.level;
+
+      ctx.fillStyle = "#1b1712";
+      ctx.fillRect(tube.x - 6, top - 7, tubeWidth + 12, bottom - top + 16);
+      ctx.fillStyle = "rgba(182, 219, 211, .13)";
+      ctx.fillRect(tube.x, top, tubeWidth, bottom - top);
+      ctx.strokeStyle = "#d8c49b";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(tube.x, top, tubeWidth, bottom - top);
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tube.x + 7, top + 4);
+      ctx.lineTo(tube.x + 7, bottom - 4);
+      ctx.stroke();
+
+      const targetY = bottom - (bottom - top) * tube.target;
+      ctx.fillStyle = "rgba(95, 220, 154, .18)";
+      ctx.fillRect(tube.x - 2, targetY - 5, tubeWidth + 4, 10);
+      ctx.strokeStyle = "#85d99a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tube.x - 12, targetY);
+      ctx.lineTo(tube.x + tubeWidth + 12, targetY);
+      ctx.stroke();
+
+      if (liquidHeight > 0) {
+        const liquid = ctx.createLinearGradient(0, bottom - liquidHeight, 0, bottom);
+        liquid.addColorStop(0, "#ffbd4f");
+        liquid.addColorStop(1, "#a74312");
+        ctx.fillStyle = liquid;
+        ctx.fillRect(tube.x + 3, bottom - liquidHeight, tubeWidth - 6, liquidHeight);
+        ctx.fillStyle = "rgba(255, 237, 167, .75)";
+        ctx.fillRect(tube.x + 6, bottom - liquidHeight, tubeWidth - 12, 3);
+      }
+
+      ctx.fillStyle = "#e9c987";
+      ctx.font = "bold 12px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText(`NODE ${tube.name}`, tube.x + tubeWidth / 2, 188);
+
+      ctx.fillStyle = "#704626";
+      ctx.fillRect(tube.x - 10, bottom + 7, tubeWidth + 20, 27);
+      ctx.fillStyle = "#b47b3d";
+      ctx.fillRect(tube.x - 14, bottom + 29, tubeWidth + 28, 12);
+      ctx.strokeStyle = "#e4bd72";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(tube.x - 14, bottom + 29, tubeWidth + 28, 12);
+    });
+
+    ctx.fillStyle = "#c5995a";
+    ctx.fillRect(310, 161, 180, 11);
+    ctx.fillRect(310, 472, 180, 12);
+    ctx.fillStyle = "#e2bd78";
+    ctx.fillRect(314, 163, 172, 2);
+    ctx.fillRect(314, 474, 172, 2);
+    ctx.fillStyle = "#402816";
+    ctx.font = "11px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText("TWIN BAROMETRIC COLUMNS", 400, 461);
+  }
+
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (state === State.MENU) {
       drawMenu();
     } else {
       drawAttic();
+      drawRig();
     }
   }
 
