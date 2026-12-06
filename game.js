@@ -14,8 +14,8 @@
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
   const tubes = [
-    { name: "A", x: 326, target: 0.74, level: 0.04, heat: 0, held: false },
-    { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false }
+    { name: "A", x: 326, target: 0.74, level: 0.04, heat: 0, held: false, soundTimer: 0 },
+    { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false, soundTimer: 0 }
   ];
   const bubbles = [];
   const steamParticles = [];
@@ -28,6 +28,9 @@
   let pendulumAngle = 0;
   let pendulumCentered = true;
   let valveFlash = 0;
+  let audioContext = null;
+  let tickTimer = 0;
+  let tickIndex = 0;
 
   function drawMenu() {
     ctx.fillStyle = "#281a13";
@@ -357,10 +360,20 @@
       return;
     }
     if (state !== State.PLAYING) return;
+    tickTimer += delta;
+    if (tickTimer >= 0.62) {
+      tickTimer %= 0.62;
+      playTone(tickIndex++ % 2 === 0 ? 168 : 142, 0.055, "triangle", 0.045, 112);
+    }
     const heating = tubes.some((tube) => tube.held);
     tubes.forEach((tube) => {
       tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? 0.72 : -0.3) * delta));
       if (tube.held) {
+        tube.soundTimer += delta;
+        if (tube.soundTimer >= 0.3) {
+          tube.soundTimer = 0;
+          playTone(210 + tube.heat * 260, 0.12, "sine", 0.028, 160 + tube.heat * 440);
+        }
         tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
         pressure = Math.min(100, pressure + (6 + tube.heat * 10) * delta);
         if (Math.random() < delta * (5 + tube.heat * 12)) {
@@ -373,6 +386,7 @@
           });
         }
       } else {
+        tube.soundTimer = 0;
         tube.level = Math.max(0.04, tube.level - 0.012 * delta);
       }
     });
@@ -500,6 +514,8 @@
 
     elevationStep = Math.min(5, elevationStep + 1);
     pressure = Math.max(0, pressure - 8);
+    playTone(620, 0.28, "sine", 0.12, 880);
+    window.setTimeout(() => playTone(784, 0.36, "sine", 0.1, 1047), 170);
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
@@ -514,6 +530,7 @@
       tube.held = false;
     });
     valveFlash = 0.35;
+    playSteamHiss();
     for (let i = 0; i < 24; i += 1) {
       steamParticles.push({
         x: 400 + (Math.random() - 0.5) * 18,
@@ -553,7 +570,55 @@
   }
 
   function startGame() {
+    ensureAudio();
     state = State.PLAYING;
+  }
+
+  function ensureAudio() {
+    if (audioContext) {
+      if (audioContext.state === "suspended") audioContext.resume();
+      return;
+    }
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    audioContext = new AudioContextConstructor();
+    audioContext.resume();
+  }
+
+  function playTone(frequency, duration, type, volume, slideTo) {
+    if (!audioContext) return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  }
+
+  function playSteamHiss() {
+    if (!audioContext) return;
+    const duration = 0.5;
+    const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < channel.length; i += 1) channel[i] = Math.random() * 2 - 1;
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const gain = audioContext.createGain();
+    source.buffer = buffer;
+    filter.type = "highpass";
+    filter.frequency.value = 950;
+    gain.gain.setValueAtTime(0.09, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioContext.destination);
+    source.start();
   }
 
   function releaseBurners() {
