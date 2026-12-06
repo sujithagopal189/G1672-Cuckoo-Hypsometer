@@ -25,6 +25,7 @@
   let elapsed = 0;
   let previousFrame = 0;
   let elevationStep = 0;
+  let nextNodeIndex = 0;
   let pendulumAngle = 0;
   let pendulumCentered = true;
   let valveFlash = 0;
@@ -463,6 +464,54 @@
     });
   }
 
+  function drawHUD() {
+    ctx.fillStyle = "rgba(25, 16, 11, .83)";
+    ctx.fillRect(566, 18, 210, 75);
+    ctx.strokeStyle = "#b68b53";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(566, 18, 210, 75);
+    ctx.fillStyle = "#f0d7a8";
+    ctx.textAlign = "left";
+    ctx.font = "bold 13px Georgia";
+    ctx.fillText("LEVEL 1 · THE ATTIC", 580, 40);
+    ctx.font = "12px Georgia";
+    ctx.fillText(`ELEVATION ${elevationStep} / 5 · NODE ${tubes[nextNodeIndex].name}`, 580, 61);
+    ctx.fillStyle = "#54391f";
+    ctx.fillRect(580, 72, 179, 8);
+    ctx.fillStyle = "#e0b664";
+    ctx.fillRect(580, 72, 179 * elevationStep / 5, 8);
+
+    ctx.fillStyle = "rgba(25, 16, 11, .84)";
+    ctx.fillRect(177, 553, 446, 34);
+    ctx.strokeStyle = "#805c35";
+    ctx.strokeRect(177, 553, 446, 34);
+    ctx.fillStyle = "#f0d7a8";
+    ctx.textAlign = "center";
+    ctx.font = "12px Georgia";
+    ctx.fillText("HOLD 1 / 2 TO HEAT   ·   SPACE OR CLICK TO CHIME   ·   R TO VENT", 400, 575);
+
+    if (state === State.LEVEL_COMPLETE || state === State.GAME_OVER) {
+      ctx.fillStyle = "rgba(17, 11, 8, .78)";
+      ctx.fillRect(205, 211, 390, 168);
+      ctx.strokeStyle = state === State.LEVEL_COMPLETE ? "#e4c581" : "#c85b47";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(205, 211, 390, 168);
+      ctx.textAlign = "center";
+      ctx.fillStyle = state === State.LEVEL_COMPLETE ? "#f5dfa9" : "#ffd0bd";
+      ctx.font = "bold 27px Georgia";
+      ctx.fillText(state === State.LEVEL_COMPLETE ? "SURVEY COMPLETE" : "PRESSURE CRITICAL", 400, 258);
+      ctx.fillStyle = "#e5d5ba";
+      ctx.font = "15px Georgia";
+      ctx.fillText(
+        state === State.LEVEL_COMPLETE ? "Five elevation steps secured across both nodes." : "The glass columns have shattered.",
+        400,
+        293
+      );
+      ctx.font = "13px Georgia";
+      ctx.fillText("Press ENTER or click to try again", 400, 337);
+    }
+  }
+
   function drawPendulum() {
     pendulumAngle = Math.sin(elapsed * 2.4) * 0.62;
     pendulumCentered = Math.abs(pendulumAngle) < 0.12;
@@ -503,22 +552,22 @@
 
   function handleChime() {
     if (state !== State.PLAYING) return;
-    const tube = tubes.find((candidate) =>
-      Math.abs(candidate.level - candidate.target) <= 0.035
-    );
-    if (!tube || !pendulumCentered) {
+    const tube = tubes[nextNodeIndex];
+    if (Math.abs(tube.level - tube.target) > 0.035 || !pendulumCentered) {
       pressure = Math.min(100, pressure + 20);
       if (pressure >= 100) triggerGlassBreak();
       return;
     }
 
     elevationStep = Math.min(5, elevationStep + 1);
+    nextNodeIndex = (nextNodeIndex + 1) % tubes.length;
     pressure = Math.max(0, pressure - 8);
     playTone(620, 0.28, "sine", 0.12, 880);
     window.setTimeout(() => playTone(784, 0.36, "sine", 0.1, 1047), 170);
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
+    if (elevationStep === 5) state = State.LEVEL_COMPLETE;
   }
 
   function activateReliefValve() {
@@ -557,6 +606,7 @@
       drawBubbles();
       drawSteam();
       drawGlassShatter();
+      drawHUD();
     }
   }
 
@@ -572,6 +622,24 @@
   function startGame() {
     ensureAudio();
     state = State.PLAYING;
+  }
+
+  function resetGame() {
+    state = State.MENU;
+    pressure = 0;
+    elevationStep = 0;
+    nextNodeIndex = 0;
+    pendulumAngle = 0;
+    pendulumCentered = true;
+    tubes.forEach((tube) => {
+      tube.level = 0.04;
+      tube.heat = 0;
+      tube.held = false;
+      tube.soundTimer = 0;
+    });
+    bubbles.length = 0;
+    steamParticles.length = 0;
+    glassShards.length = 0;
   }
 
   function ensureAudio() {
@@ -630,6 +698,9 @@
   window.addEventListener("keydown", (event) => {
     if (event.code === "Enter" && state === State.MENU) {
       startGame();
+    } else if (event.code === "Enter" && (state === State.GAME_OVER || state === State.LEVEL_COMPLETE)) {
+      resetGame();
+      startGame();
     }
     if (event.code === "Digit1" && state === State.PLAYING) tubes[0].held = true;
     if (event.code === "Digit2" && state === State.PLAYING) tubes[1].held = true;
@@ -645,6 +716,9 @@
   });
   canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
+      startGame();
+    } else if (state === State.GAME_OVER || state === State.LEVEL_COMPLETE) {
+      resetGame();
       startGame();
     } else if (state === State.PLAYING) {
       const rect = canvas.getBoundingClientRect();

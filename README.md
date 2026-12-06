@@ -1,0 +1,34 @@
+# The Cuckoo Hypsometer
+
+A small, self-contained HTML5 Canvas game about operating a clockmaker's brass
+hypsometer. Level 1 asks you to capture five elevation steps by balancing the
+two barometric columns and timing each cuckoo chime with the pendulum.
+
+## Run
+
+Open `index.html` in a modern browser. No build step or external dependencies
+are required. The synthesized sound effects begin after your first interaction
+because browsers require a user gesture before starting Web Audio.
+
+## Controls
+
+- **Enter** or click the canvas: start or retry.
+- **Hold 1 / 2**: heat node A / node B.
+- **Hold the matching burner** at the bottom of the instrument with the mouse:
+  heat that node.
+- **Space** or click away from a burner: sound the chime.
+- **R** or click the relief valve above the instrument: vent pressure and cool
+  the columns slightly.
+
+The required node alternates after each successful capture. Bring its amber
+liquid into the green calibration line, then chime while the pendulum is inside
+the center zone. Heating too long or chiming at the wrong time builds pressure;
+the glass fails at 100%. The relief valve lowers pressure but also lowers both
+liquid levels. The level has no external hazards.
+
+## Files
+
+- `index.html` provides the responsive 800 × 600 canvas.
+- `game.js` contains rendering, simulation, controls, state transitions, and
+  procedural Web Audio.
+- `style.css` styles the page around the canvas.
