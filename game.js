@@ -24,6 +24,7 @@
   let level = levels[0];
   const tubes = [];
   const weights = [];
+  const dustPuffs = [];
   const bubbles = [];
   const steamParticles = [];
   const glassShards = [];
@@ -74,7 +75,8 @@
         maxDrop: 350,
         period: i % 2 === 0 ? 5.1 : 6.3,
         offset: i === 0 ? 0 : 1.65,
-        clock: 0,
+        clock: (i % 2 === 0 ? 4.3 : 3.85),
+        warning: false,
         fallDuration: 0.58,
         holdDuration: 0.62,
         retractDuration: 0.82,
@@ -265,17 +267,18 @@
 
       function drawWeights() {
         weights.forEach((weight) => {
+          const visualX = weight.x + (weight.warning ? Math.sin(elapsed * 55 + weight.baseX) * 2 : 0);
           const links = Math.max(2, Math.floor((weight.y - weight.baseY) / 13));
           ctx.strokeStyle = "#554a3b";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(weight.baseX, weight.baseY);
-          ctx.lineTo(weight.x, weight.y - 12);
+          ctx.lineTo(visualX, weight.y - 12);
           ctx.stroke();
           for (let link = 0; link < links; link += 1) {
             const linkY = weight.baseY + link * 13;
             const progress = (linkY - weight.baseY) / Math.max(1, weight.y - weight.baseY);
-            const linkX = weight.baseX + (weight.x - weight.baseX) * progress;
+            const linkX = weight.baseX + (visualX - weight.baseX) * progress;
             ctx.strokeStyle = "#b29a6d";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
@@ -283,24 +286,45 @@
             ctx.stroke();
           }
 
+          if (weight.warning) {
+            ctx.save();
+            ctx.shadowColor = "#ffd76b";
+            ctx.shadowBlur = 14;
+            ctx.strokeStyle = "#ffe08b";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(visualX, weight.y - 5, 23 + Math.sin(elapsed * 13) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           ctx.fillStyle = "#302e2a";
           ctx.strokeStyle = "#a18a62";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(weight.x - 16, weight.y - 10);
-          ctx.lineTo(weight.x - 11, weight.y - 25);
-          ctx.lineTo(weight.x, weight.y - 33);
-          ctx.lineTo(weight.x + 11, weight.y - 25);
-          ctx.lineTo(weight.x + 16, weight.y - 10);
-          ctx.lineTo(weight.x + 9, weight.y + 10);
-          ctx.lineTo(weight.x, weight.y + 16);
-          ctx.lineTo(weight.x - 9, weight.y + 10);
+          ctx.moveTo(visualX - 16, weight.y - 10);
+          ctx.lineTo(visualX - 11, weight.y - 25);
+          ctx.lineTo(visualX, weight.y - 33);
+          ctx.lineTo(visualX + 11, weight.y - 25);
+          ctx.lineTo(visualX + 16, weight.y - 10);
+          ctx.lineTo(visualX + 9, weight.y + 10);
+          ctx.lineTo(visualX, weight.y + 16);
+          ctx.lineTo(visualX - 9, weight.y + 10);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = "#c5a666";
           ctx.beginPath();
-          ctx.arc(weight.x, weight.y - 11, 3, 0, Math.PI * 2);
+          ctx.arc(visualX, weight.y - 11, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      function drawDust() {
+        dustPuffs.forEach((puff) => {
+          ctx.fillStyle = `rgba(191, 157, 111, ${Math.max(0, puff.life / puff.maxLife) * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
           ctx.fill();
         });
       }
@@ -501,6 +525,13 @@
       particle.life -= delta;
       if (particle.life <= 0) steamParticles.splice(i, 1);
     }
+    for (let i = dustPuffs.length - 1; i >= 0; i -= 1) {
+      const puff = dustPuffs[i];
+      puff.x += puff.vx * delta;
+      puff.y += puff.vy * delta;
+      puff.life -= delta;
+      if (puff.life <= 0) dustPuffs.splice(i, 1);
+    }
     if (state === State.GAME_OVER) {
       glassShards.forEach((shard) => {
         shard.x += shard.vx * delta;
@@ -512,9 +543,27 @@
     }
     if (state !== State.PLAYING) return;
     weights.forEach((weight) => {
+      const previousClock = weight.clock;
       weight.clock = (weight.clock + delta) % weight.period;
-      const restDuration = weight.period - weight.fallDuration - weight.holdDuration - weight.retractDuration;
-      if (weight.clock < weight.fallDuration) {
+      weight.warning = weight.clock >= weight.period - 0.8;
+      if (previousClock > weight.period - 0.8 && weight.clock < delta) {
+        for (let puff = 0; puff < 8; puff += 1) {
+          dustPuffs.push({
+            x: weight.baseX + (Math.random() - 0.5) * 34,
+            y: weight.baseY - 5,
+            vx: (Math.random() - 0.5) * 28,
+            vy: Math.random() * 18,
+            radius: 2 + Math.random() * 4,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.9
+          });
+        }
+      }
+      if (weight.warning) {
+        weight.y = weight.baseY;
+        weight.x = weight.baseX;
+        weight.dropping = false;
+      } else if (weight.clock < weight.fallDuration) {
         weight.y = weight.baseY + weight.maxDrop * (weight.clock / weight.fallDuration);
         weight.dropping = true;
         const swing = weight.jamsValve
@@ -537,7 +586,6 @@
         weight.dropping = false;
         weight.x = weight.baseX;
       }
-      weight.restDuration = restDuration;
     });
     valveJammed = weights.some((weight) =>
       weight.jamsValve && weight.dropping && weight.y > 120 && Math.abs(weight.x - 400) < 38
@@ -829,6 +877,7 @@
     } else {
       drawAttic();
       drawWeights();
+      drawDust();
       drawRig();
       drawGauge();
       drawReliefValve();
@@ -873,6 +922,7 @@
     configureLevel(currentLevel);
     bubbles.length = 0;
     steamParticles.length = 0;
+    dustPuffs.length = 0;
     glassShards.length = 0;
     sparks.length = 0;
     popups.length = 0;
