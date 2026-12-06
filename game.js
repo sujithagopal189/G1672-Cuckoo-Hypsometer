@@ -38,6 +38,7 @@
   let pendulumAngle = 0;
   let pendulumCentered = true;
   let valveFlash = 0;
+  let valveJammed = false;
   let audioContext = null;
   let tickTimer = 0;
   let tickIndex = 0;
@@ -49,6 +50,7 @@
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
     level = levels[currentLevel - 1];
     tubes.length = 0;
+    valveJammed = false;
     const positions = level.tubeCount === 3 ? [294, 383, 472] : [326, 432];
     for (let i = 0; i < level.tubeCount; i += 1) {
       tubes.push({
@@ -65,6 +67,8 @@
     for (let i = 0; i < level.weightCount; i += 1) {
       weights.push({
         x: i % 2 === 0 ? 260 : 540,
+        baseX: i % 2 === 0 ? 260 : 540,
+        jamsValve: level.hazards.includes("valveJamming") && i === 1,
         baseY: 83,
         y: 83,
         maxDrop: 350,
@@ -265,15 +269,17 @@
           ctx.strokeStyle = "#554a3b";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(weight.x, weight.baseY);
+          ctx.moveTo(weight.baseX, weight.baseY);
           ctx.lineTo(weight.x, weight.y - 12);
           ctx.stroke();
           for (let link = 0; link < links; link += 1) {
             const linkY = weight.baseY + link * 13;
+            const progress = (linkY - weight.baseY) / Math.max(1, weight.y - weight.baseY);
+            const linkX = weight.baseX + (weight.x - weight.baseX) * progress;
             ctx.strokeStyle = "#b29a6d";
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.ellipse(weight.x, linkY, 3, 5, 0, 0, Math.PI * 2);
+            ctx.ellipse(linkX, linkY, 3, 5, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
@@ -426,7 +432,8 @@
     ctx.fillStyle = "#ead3a6";
     ctx.font = "9px Georgia";
     ctx.textAlign = "center";
-    ctx.fillText("R · RELIEF", 400, 122);
+    ctx.fillStyle = valveJammed ? "#ff8b67" : "#ead3a6";
+    ctx.fillText(valveJammed ? "VALVE JAMMED" : "R · RELIEF", 400, 122);
   }
 
   function drawSteam() {
@@ -510,19 +517,31 @@
       if (weight.clock < weight.fallDuration) {
         weight.y = weight.baseY + weight.maxDrop * (weight.clock / weight.fallDuration);
         weight.dropping = true;
+        const swing = weight.jamsValve
+          ? Math.min(1, weight.clock / (weight.fallDuration * 0.72))
+          : 0;
+        weight.x = weight.baseX + (400 - weight.baseX) * swing;
       } else if (weight.clock < weight.fallDuration + weight.holdDuration) {
         weight.y = weight.baseY + weight.maxDrop;
         weight.dropping = true;
+        weight.x = weight.jamsValve ? 400 : weight.baseX;
       } else if (weight.clock < weight.fallDuration + weight.holdDuration + weight.retractDuration) {
         const retractTime = weight.clock - weight.fallDuration - weight.holdDuration;
         weight.y = weight.baseY + weight.maxDrop * (1 - retractTime / weight.retractDuration);
         weight.dropping = false;
+        weight.x = weight.jamsValve
+          ? 400 + (weight.baseX - 400) * (retractTime / weight.retractDuration)
+          : weight.baseX;
       } else {
         weight.y = weight.baseY;
         weight.dropping = false;
+        weight.x = weight.baseX;
       }
       weight.restDuration = restDuration;
     });
+    valveJammed = weights.some((weight) =>
+      weight.jamsValve && weight.dropping && weight.y > 120 && Math.abs(weight.x - 400) < 38
+    );
     tickTimer += delta;
     if (tickTimer >= 0.62) {
       tickTimer %= 0.62;
@@ -772,6 +791,11 @@
 
   function activateReliefValve() {
     if (state !== State.PLAYING) return;
+    if (valveJammed) {
+      valveFlash = 0.2;
+      addPopup("VALVE JAMMED", 400, 188, "#ff986b");
+      return;
+    }
     pressure = Math.max(0, pressure - 38);
     tubes.forEach((tube) => {
       tube.heat *= 0.62;
