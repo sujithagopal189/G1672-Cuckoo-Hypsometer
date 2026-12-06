@@ -13,10 +13,16 @@
 
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
-  const tubes = [
-    { name: "A", x: 326, target: 0.74, level: 0.04, heat: 0, held: false, soundTimer: 0 },
-    { name: "B", x: 432, target: 0.74, level: 0.04, heat: 0, held: false, soundTimer: 0 }
+  const levels = [
+    { title: "THE ATTIC", requiredSteps: 5, tubeCount: 2, pendulumFrequency: 2.4, heatRate: 0.72, pressureSensitivity: 1, targetHeight: 0.74, targetTolerance: 0.035, hazards: [] },
+    { title: "CLOCKTOWER", requiredSteps: 6, tubeCount: 2, pendulumFrequency: 3, heatRate: 0.82, pressureSensitivity: 1.15, targetHeight: 0.74, targetTolerance: 0.03, hazards: ["weights", "valveJamming"] },
+    { title: "THREE-NODE GALLERY", requiredSteps: 7, tubeCount: 3, pendulumFrequency: 3.2, heatRate: 0.8, pressureSensitivity: 1.15, targetHeight: 0.72, targetTolerance: 0.03, hazards: ["weights", "swingingWeight", "thermalBleed"] },
+    { title: "HIGH BELFRY", requiredSteps: 8, tubeCount: 3, pendulumFrequency: 3.6, heatRate: 1.05, pressureSensitivity: 1.45, targetHeight: 0.72, targetTolerance: 0.022, hazards: ["weights", "drafts"] },
+    { title: "GRANDMASTER SHAFT", requiredSteps: 10, tubeCount: 3, pendulumFrequency: 2.8, heatRate: 0.9, pressureSensitivity: 1.5, targetHeight: 0.7, targetTolerance: 0.02, hazards: ["weights", "cascade", "gears"] }
   ];
+  let currentLevel = 1;
+  let level = levels[0];
+  const tubes = [];
   const bubbles = [];
   const steamParticles = [];
   const glassShards = [];
@@ -35,6 +41,25 @@
   let tickTimer = 0;
   let tickIndex = 0;
   let overheatShown = false;
+  let levelTransition = 0;
+
+  function configureLevel(levelNumber) {
+    currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
+    level = levels[currentLevel - 1];
+    tubes.length = 0;
+    const positions = level.tubeCount === 3 ? [294, 383, 472] : [326, 432];
+    for (let i = 0; i < level.tubeCount; i += 1) {
+      tubes.push({
+        name: String.fromCharCode(65 + i),
+        x: positions[i],
+        target: level.targetHeight,
+        level: 0.04,
+        heat: 0,
+        held: false,
+        soundTimer: 0
+      });
+    }
+  }
 
   function drawMenu() {
     ctx.fillStyle = "#281a13";
@@ -116,7 +141,7 @@
         ctx.fillText(String(marker * 10), 128, y + 4);
       }
     }
-    const markerY = 491 - elevationStep * 58;
+    const markerY = 491 - elevationStep / level.requiredSteps * 290;
     ctx.fillStyle = "#ffcf70";
     ctx.beginPath();
     ctx.moveTo(88, markerY);
@@ -149,7 +174,7 @@
     ctx.fillStyle = "#edd3a1";
     ctx.font = "12px Georgia";
     ctx.textAlign = "left";
-    ctx.fillText(`ATTIC LEVEL · ${elevationStep * 10} M`, 27, 38);
+    ctx.fillText(`LEVEL ${currentLevel} · ${elevationStep * 10} M`, 27, 38);
   }
 
   function drawRig() {
@@ -379,6 +404,7 @@
 
   function update(delta) {
     valveFlash = Math.max(0, valveFlash - delta);
+    levelTransition = Math.max(0, levelTransition - delta);
     for (let i = popups.length - 1; i >= 0; i -= 1) {
       popups[i].y += popups[i].drift * delta;
       popups[i].life -= delta;
@@ -416,7 +442,7 @@
     }
     const heating = tubes.some((tube) => tube.held);
     tubes.forEach((tube) => {
-      tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? 0.72 : -0.3) * delta));
+      tube.heat = Math.max(0, Math.min(1, tube.heat + (tube.held ? level.heatRate : -0.3) * delta));
       if (tube.held) {
         tube.soundTimer += delta;
         if (tube.soundTimer >= 0.3) {
@@ -424,7 +450,7 @@
           playTone(210 + tube.heat * 260, 0.12, "sine", 0.028, 160 + tube.heat * 440);
         }
         tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
-        pressure = Math.min(100, pressure + (6 + tube.heat * 10) * delta);
+        pressure = Math.min(100, pressure + (6 + tube.heat * 10) * level.pressureSensitivity * delta);
         if (Math.random() < delta * 24) {
           sparks.push({
             x: tube.x + 22 + (Math.random() - 0.5) * 28,
@@ -538,13 +564,13 @@
     ctx.fillStyle = "#f0d7a8";
     ctx.textAlign = "left";
     ctx.font = "bold 13px Georgia";
-    ctx.fillText("LEVEL 1 · THE ATTIC", 580, 40);
+    ctx.fillText(`LEVEL ${currentLevel} · ${level.title}`, 580, 40);
     ctx.font = "12px Georgia";
-    ctx.fillText(`ELEVATION ${elevationStep} / 5 · NODE ${tubes[nextNodeIndex].name}`, 580, 61);
+    ctx.fillText(`ELEVATION ${elevationStep} / ${level.requiredSteps} · NODE ${tubes[nextNodeIndex].name}`, 580, 61);
     ctx.fillStyle = "#54391f";
     ctx.fillRect(580, 72, 179, 8);
     ctx.fillStyle = "#e0b664";
-    ctx.fillRect(580, 72, 179 * elevationStep / 5, 8);
+    ctx.fillRect(580, 72, 179 * elevationStep / level.requiredSteps, 8);
 
     ctx.fillStyle = "rgba(25, 16, 11, .84)";
     ctx.fillRect(177, 553, 446, 34);
@@ -568,17 +594,21 @@
       ctx.fillStyle = "#e5d5ba";
       ctx.font = "15px Georgia";
       ctx.fillText(
-        state === State.LEVEL_COMPLETE ? "Five elevation steps secured across both nodes." : "The glass columns have shattered.",
+        state === State.LEVEL_COMPLETE
+          ? `${level.requiredSteps} elevation steps secured across ${level.tubeCount} nodes.`
+          : "The glass columns have shattered.",
         400,
         293
       );
       ctx.font = "13px Georgia";
-      ctx.fillText("Press ENTER or click to try again", 400, 337);
+      ctx.fillText(state === State.LEVEL_COMPLETE && currentLevel < levels.length
+        ? "Press ENTER or click to ascend"
+        : "Press ENTER or click to try again", 400, 337);
     }
   }
 
   function drawPendulum() {
-    pendulumAngle = Math.sin(elapsed * 2.4) * 0.62;
+    pendulumAngle = Math.sin(elapsed * level.pendulumFrequency) * 0.62;
     pendulumCentered = Math.abs(pendulumAngle) < 0.12;
 
     ctx.fillStyle = "#392516";
@@ -634,7 +664,7 @@
     tube.level = 0.04;
     tube.heat = 0;
     tube.held = false;
-    if (elevationStep === 5) state = State.LEVEL_COMPLETE;
+    if (elevationStep === level.requiredSteps) state = State.LEVEL_COMPLETE;
   }
 
   function activateReliefValve() {
@@ -682,6 +712,10 @@
       drawPopups();
       drawHUD();
     }
+    if (levelTransition > 0) {
+      ctx.fillStyle = `rgba(15, 9, 6, ${levelTransition / 0.9 * 0.78})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     ctx.restore();
   }
 
@@ -691,6 +725,7 @@
     elapsed += delta;
     update(delta);
     draw(delta);
+    configureLevel(currentLevel);
     requestAnimationFrame(frame);
   }
 
@@ -707,18 +742,23 @@
     overheatShown = false;
     pendulumAngle = 0;
     pendulumCentered = true;
-    tubes.forEach((tube) => {
-      tube.level = 0.04;
-      tube.heat = 0;
-      tube.held = false;
-      tube.soundTimer = 0;
-    });
+    configureLevel(currentLevel);
     bubbles.length = 0;
     steamParticles.length = 0;
     glassShards.length = 0;
     sparks.length = 0;
     popups.length = 0;
     tickTimer = 0;
+  }
+
+  function advanceLevel() {
+    configureLevel(currentLevel + 1);
+    elevationStep = 0;
+    nextNodeIndex = 0;
+    pressure = 0;
+    overheatShown = false;
+    levelTransition = 0.9;
+    state = State.PLAYING;
   }
 
   function ensureAudio() {
@@ -778,8 +818,12 @@
     if (event.code === "Enter" && state === State.MENU) {
       startGame();
     } else if (event.code === "Enter" && (state === State.GAME_OVER || state === State.LEVEL_COMPLETE)) {
-      resetGame();
-      startGame();
+      if (state === State.LEVEL_COMPLETE && currentLevel < levels.length) {
+        advanceLevel();
+      } else {
+        resetGame();
+        startGame();
+      }
     }
     if (event.code === "Digit1" && state === State.PLAYING) tubes[0].held = true;
     if (event.code === "Digit2" && state === State.PLAYING) tubes[1].held = true;
@@ -797,8 +841,12 @@
     if (state === State.MENU) {
       startGame();
     } else if (state === State.GAME_OVER || state === State.LEVEL_COMPLETE) {
-      resetGame();
-      startGame();
+      if (state === State.LEVEL_COMPLETE && currentLevel < levels.length) {
+        advanceLevel();
+      } else {
+        resetGame();
+        startGame();
+      }
     } else if (state === State.PLAYING) {
       const rect = canvas.getBoundingClientRect();
       const x = (event.clientX - rect.left) * WIDTH / rect.width;
