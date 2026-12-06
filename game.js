@@ -22,6 +22,8 @@
   let elapsed = 0;
   let previousFrame = 0;
   let elevationStep = 0;
+  let pendulumAngle = 0;
+  let pendulumCentered = true;
 
   function drawMenu() {
     ctx.fillStyle = "#281a13";
@@ -267,6 +269,44 @@
     });
   }
 
+  function drawPendulum() {
+    pendulumAngle = Math.sin(elapsed * 2.4) * 0.62;
+    pendulumCentered = Math.abs(pendulumAngle) < 0.12;
+
+    ctx.fillStyle = "#392516";
+    ctx.fillRect(369, 484, 62, 33);
+    ctx.strokeStyle = pendulumCentered ? "#a5e6a3" : "#b98a4e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(400, 510, 15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = pendulumCentered ? "rgba(110, 231, 145, .22)" : "rgba(220, 178, 103, .12)";
+    ctx.beginPath();
+    ctx.arc(400, 510, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bobX = 400 + Math.sin(pendulumAngle) * 38;
+    const bobY = 474 + Math.cos(pendulumAngle) * 38;
+    ctx.strokeStyle = "#d6b36f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(400, 474);
+    ctx.lineTo(bobX, bobY);
+    ctx.stroke();
+    const brass = ctx.createRadialGradient(bobX - 3, bobY - 4, 1, bobX, bobY, 10);
+    brass.addColorStop(0, "#fff0b5");
+    brass.addColorStop(0.45, "#d29a42");
+    brass.addColorStop(1, "#70431b");
+    ctx.fillStyle = brass;
+    ctx.beginPath();
+    ctx.arc(bobX, bobY, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pendulumCentered ? "#a5e6a3" : "#d3b075";
+    ctx.font = "10px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillText(pendulumCentered ? "CHIME READY" : "WAIT FOR CENTER", 400, 501);
+  }
+
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (state === State.MENU) {
@@ -274,6 +314,7 @@
     } else {
       drawAttic();
       drawRig();
+      drawPendulum();
       drawBubbles();
     }
   }
