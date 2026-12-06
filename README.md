@@ -41,7 +41,9 @@ narrower calibration window; timed door gusts can be resisted by holding Shift.
 The ten-step Grandmaster Shaft adds four clockwork weights and turning gear
 silhouettes as you approach the clock face. Its pendulum eases between slow and
 fast tempos every three captured steps. Periodic synchronized cascades sweep
-across the shaft; watch the weight glints and the HUD countdown.
+across the shaft; watch the weight glints and the HUD countdown. Consecutive
+dead-center captures build a Precision Streak and automatically vent bonus
+pressure on every third accurate reading.
 
 ## Files
 

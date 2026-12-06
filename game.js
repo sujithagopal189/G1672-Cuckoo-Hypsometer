@@ -53,6 +53,10 @@
   let shielding = false;
   let cascadeClock = 0;
   let cascadeActive = false;
+  let precisionStreak = 0;
+  let bestPrecisionStreak = 0;
+  let totalAccurateReadings = 0;
+  let precisionMultiplier = 1;
 
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
@@ -230,6 +234,12 @@
       ctx.font = "10px Georgia";
       ctx.textAlign = "left";
       ctx.fillText("HIGH BELFRY · THIN AIR", 27, 38);
+    }
+    if (!grandmaster) {
+      ctx.fillStyle = "#e2cfad";
+      ctx.font = "10px Georgia";
+      ctx.textAlign = "left";
+      ctx.fillText(`PRECISION x${precisionMultiplier.toFixed(2)} · STREAK ${precisionStreak}`, 27, 56);
     }
 
     function drawGears() {
@@ -1125,6 +1135,8 @@
     const tube = tubes[nextNodeIndex];
     if (Math.abs(tube.level - tube.target) > level.targetTolerance || !pendulumCentered) {
       pressure = Math.min(100, pressure + 20 * level.pressureSensitivity);
+      precisionStreak = 0;
+      precisionMultiplier = 1;
       addPopup("MISTIMED · +20", 400, 273, "#f3bb70");
       if (pressure >= 100) triggerGlassBreak();
       return;
@@ -1155,6 +1167,20 @@
 
     elevationStep = Math.min(level.requiredSteps, elevationStep + 1);
     addPopup("+1 STEP", 400, 270, "#ffe08b");
+    if (Math.abs(pendulumAngle) <= 0.04) {
+      precisionStreak += 1;
+      totalAccurateReadings += 1;
+      bestPrecisionStreak = Math.max(bestPrecisionStreak, precisionStreak);
+      precisionMultiplier = 1 + Math.floor(precisionStreak / 3) * 0.25;
+      if (precisionStreak % 3 === 0) {
+        const ventBonus = 12 * precisionMultiplier;
+        pressure = Math.max(0, pressure - ventBonus);
+        addPopup(`PRECISION x${precisionMultiplier.toFixed(2)} · VENT`, 400, 290, "#a9e3b1");
+      }
+    } else {
+      precisionStreak = 0;
+      precisionMultiplier = 1;
+    }
     nextNodeIndex = (nextNodeIndex + 1) % tubes.length;
     pressure = Math.max(0, pressure - 8);
     playTone(620, 0.28, "sine", 0.12, 880);
@@ -1248,6 +1274,10 @@
     elevationStep = 0;
     nextNodeIndex = 0;
     overheatShown = false;
+    precisionStreak = 0;
+    bestPrecisionStreak = 0;
+    totalAccurateReadings = 0;
+    precisionMultiplier = 1;
     pendulumAngle = 0;
     pendulumCentered = true;
     configureLevel(currentLevel);
