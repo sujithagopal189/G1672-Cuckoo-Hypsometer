@@ -105,6 +105,14 @@
         ctx.fillText(String(marker * 10), 128, y + 4);
       }
     }
+    const markerY = 491 - elevationStep * 58;
+    ctx.fillStyle = "#ffcf70";
+    ctx.beginPath();
+    ctx.moveTo(88, markerY);
+    ctx.lineTo(102, markerY - 7);
+    ctx.lineTo(102, markerY + 7);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = "#dfc28e";
     ctx.save();
     ctx.translate(65, 347);
@@ -307,6 +315,19 @@
     ctx.fillText(pendulumCentered ? "CHIME READY" : "WAIT FOR CENTER", 400, 501);
   }
 
+  function handleChime() {
+    if (state !== State.PLAYING) return;
+    const tube = tubes.find((candidate) =>
+      Math.abs(candidate.level - candidate.target) <= 0.035
+    );
+    if (!tube || !pendulumCentered) return;
+
+    elevationStep = Math.min(5, elevationStep + 1);
+    tube.level = 0.04;
+    tube.heat = 0;
+    tube.held = false;
+  }
+
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     if (state === State.MENU) {
@@ -344,14 +365,25 @@
     }
     if (event.code === "Digit1" && state === State.PLAYING) tubes[0].held = true;
     if (event.code === "Digit2" && state === State.PLAYING) tubes[1].held = true;
+    if (event.code === "Space") {
+      event.preventDefault();
+      handleChime();
+    }
   });
   window.addEventListener("keyup", (event) => {
     if (event.code === "Digit1") tubes[0].held = false;
     if (event.code === "Digit2") tubes[1].held = false;
   });
-  canvas.addEventListener("click", () => {
+  canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
       startGame();
+    } else if (state === State.PLAYING) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * WIDTH / rect.width;
+      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      const clickedBurner = y > 478 && y < 523 &&
+        ((x > 315 && x < 386) || (x > 420 && x < 491));
+      if (!clickedBurner) handleChime();
     }
   });
   canvas.addEventListener("pointerdown", (event) => {
