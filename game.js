@@ -20,6 +20,8 @@
   const bubbles = [];
   const steamParticles = [];
   const glassShards = [];
+  const sparks = [];
+  const popups = [];
   let state = State.MENU;
   let pressure = 0;
   let elapsed = 0;
@@ -32,6 +34,7 @@
   let audioContext = null;
   let tickTimer = 0;
   let tickIndex = 0;
+  let overheatShown = false;
 
   function drawMenu() {
     ctx.fillStyle = "#281a13";
@@ -342,8 +345,53 @@
     });
   }
 
+  function drawSparks() {
+    sparks.forEach((spark) => {
+      ctx.globalAlpha = Math.max(0, spark.life / spark.maxLife);
+      ctx.fillStyle = "#ffcc67";
+      ctx.shadowColor = "#ff7d21";
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.arc(spark.x, spark.y, spark.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function drawPopups() {
+    popups.forEach((popup) => {
+      ctx.globalAlpha = Math.max(0, popup.life / popup.maxLife);
+      ctx.fillStyle = popup.color;
+      ctx.textAlign = "center";
+      ctx.font = "bold 18px Georgia";
+      ctx.shadowColor = "#160c07";
+      ctx.shadowBlur = 6;
+      ctx.fillText(popup.text, popup.x, popup.y);
+    });
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function addPopup(text, x, y, color) {
+    popups.push({ text, x, y, color, life: 1.15, maxLife: 1.15, drift: -24 });
+  }
+
   function update(delta) {
     valveFlash = Math.max(0, valveFlash - delta);
+    for (let i = popups.length - 1; i >= 0; i -= 1) {
+      popups[i].y += popups[i].drift * delta;
+      popups[i].life -= delta;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+    for (let i = sparks.length - 1; i >= 0; i -= 1) {
+      const spark = sparks[i];
+      spark.x += spark.vx * delta;
+      spark.y += spark.vy * delta;
+      spark.vy += 80 * delta;
+      spark.life -= delta;
+      if (spark.life <= 0) sparks.splice(i, 1);
+    }
     for (let i = steamParticles.length - 1; i >= 0; i -= 1) {
       const particle = steamParticles[i];
       particle.x += particle.vx * delta;
@@ -377,6 +425,17 @@
         }
         tube.level = Math.min(1, tube.level + (0.18 + tube.heat * 0.12) * delta);
         pressure = Math.min(100, pressure + (6 + tube.heat * 10) * delta);
+        if (Math.random() < delta * 24) {
+          sparks.push({
+            x: tube.x + 22 + (Math.random() - 0.5) * 28,
+            y: 510,
+            vx: (Math.random() - 0.5) * 42,
+            vy: -42 - Math.random() * 65,
+            radius: 1 + Math.random() * 2,
+            life: 0.3 + Math.random() * 0.25,
+            maxLife: 0.55
+          });
+        }
         if (Math.random() < delta * (5 + tube.heat * 12)) {
           bubbles.push({
             x: tube.x + 7 + Math.random() * 31,
@@ -392,6 +451,11 @@
       }
     });
     if (!heating) pressure = Math.max(0, pressure - 5 * delta);
+    if (pressure < 58) overheatShown = false;
+    if (pressure >= 70 && !overheatShown) {
+      addPopup("OVERHEAT!", 400, 263, "#ff875b");
+      overheatShown = true;
+    }
 
     for (let i = bubbles.length - 1; i >= 0; i -= 1) {
       const bubble = bubbles[i];
@@ -405,6 +469,7 @@
   function triggerGlassBreak() {
     if (state === State.GAME_OVER) return;
     state = State.GAME_OVER;
+    addPopup("OVERHEAT!", 400, 263, "#ff875b");
     tubes.forEach((tube) => {
       tube.held = false;
     });
@@ -555,11 +620,13 @@
     const tube = tubes[nextNodeIndex];
     if (Math.abs(tube.level - tube.target) > 0.035 || !pendulumCentered) {
       pressure = Math.min(100, pressure + 20);
+      addPopup("MISTIMED · +20", 400, 273, "#f3bb70");
       if (pressure >= 100) triggerGlassBreak();
       return;
     }
 
     elevationStep = Math.min(5, elevationStep + 1);
+    addPopup("+1 STEP", 400, 270, "#ffe08b");
     nextNodeIndex = (nextNodeIndex + 1) % tubes.length;
     pressure = Math.max(0, pressure - 8);
     playTone(620, 0.28, "sine", 0.12, 880);
@@ -595,6 +662,11 @@
 
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    ctx.save();
+    if (state !== State.MENU && pressure >= 68) {
+      const shake = Math.min(3.2, (pressure - 68) / 32 * 3.2);
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
     if (state === State.MENU) {
       drawMenu();
     } else {
@@ -605,9 +677,12 @@
       drawPendulum();
       drawBubbles();
       drawSteam();
+      drawSparks();
       drawGlassShatter();
+      drawPopups();
       drawHUD();
     }
+    ctx.restore();
   }
 
   function frame(timestamp) {
@@ -629,6 +704,7 @@
     pressure = 0;
     elevationStep = 0;
     nextNodeIndex = 0;
+    overheatShown = false;
     pendulumAngle = 0;
     pendulumCentered = true;
     tubes.forEach((tube) => {
@@ -640,6 +716,9 @@
     bubbles.length = 0;
     steamParticles.length = 0;
     glassShards.length = 0;
+    sparks.length = 0;
+    popups.length = 0;
+    tickTimer = 0;
   }
 
   function ensureAudio() {
@@ -734,10 +813,7 @@
     }
   });
   canvas.addEventListener("pointerdown", (event) => {
-    if (state === State.MENU) {
-      startGame();
-      return;
-    }
+    if (state !== State.PLAYING) return;
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) * WIDTH / rect.width;
     const y = (event.clientY - rect.top) * HEIGHT / rect.height;
@@ -750,6 +826,7 @@
   });
   canvas.addEventListener("pointerup", releaseBurners);
   canvas.addEventListener("pointercancel", releaseBurners);
+  window.addEventListener("blur", releaseBurners);
 
   requestAnimationFrame(frame);
 })();
