@@ -334,6 +334,23 @@
             ctx.stroke();
           }
 
+          function drawThermalBleed() {
+            if (!level.hazards.includes("thermalBleed") || tubes.length < 3 || tubes[1].heat <= 0.55) return;
+            const intensity = Math.min(1, (tubes[1].heat - 0.55) / 0.45);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 123, 48, ${intensity * 0.72})`;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = "#ff7d31";
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.moveTo(398, 258);
+            ctx.quadraticCurveTo(356, 227, 324, 246);
+            ctx.moveTo(402, 258);
+            ctx.quadraticCurveTo(444, 227, 476, 246);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           if (weight.warning) {
             ctx.save();
             ctx.shadowColor = "#ffd76b";
@@ -685,6 +702,15 @@
         tube.level = Math.max(0.04, tube.level - 0.012 * tube.coolingRate / 0.3 * delta);
       }
     });
+    if (level.hazards.includes("thermalBleed") && tubes.length === 3 && tubes[1].heat > 0.55) {
+      const bleed = (tubes[1].heat - 0.55) * 0.3 * delta;
+      [tubes[0], tubes[2]].forEach((tube) => {
+        tube.heat = Math.min(1, tube.heat + bleed);
+        if (tube.heat > 0.35) {
+          tube.level = Math.min(1, tube.level + (tube.heat - 0.35) * 0.035 * delta);
+        }
+      });
+    }
     if (!heating) pressure = Math.max(0, pressure - 5 * delta);
     if (pressure < 58) overheatShown = false;
     if (pressure >= 70 && !overheatShown) {
@@ -941,6 +967,7 @@
       drawWeights();
       drawDust();
       drawRig();
+      drawThermalBleed();
       drawGauge();
       drawReliefValve();
       drawPendulum();
