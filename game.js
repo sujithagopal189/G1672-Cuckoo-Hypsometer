@@ -46,12 +46,18 @@
   let overheatShown = false;
   let levelTransition = 0;
   let carriageBounce = 0;
+  let draftClock = 0;
+  let gustActive = false;
+  let shielding = false;
 
   function configureLevel(levelNumber) {
     currentLevel = Math.max(1, Math.min(levels.length, levelNumber));
     level = levels[currentLevel - 1];
     tubes.length = 0;
     valveJammed = false;
+    draftClock = 0;
+    gustActive = false;
+    shielding = false;
     for (let i = 0; i < level.tubeCount; i += 1) {
       const staggered = level.tubeCount === 3;
       const columns = staggered
@@ -410,6 +416,45 @@
             ctx.stroke();
           }
 
+          function drawBelfryDoors() {
+            if (!level.hazards.includes("drafts")) return;
+            [205, 595].forEach((x, index) => {
+              ctx.fillStyle = "#201a23";
+              ctx.fillRect(x - 24, 208, 48, 62);
+              ctx.strokeStyle = "#bba77e";
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x - 24, 208, 48, 62);
+              ctx.save();
+              ctx.translate(x, 210);
+              ctx.rotate((index === 0 ? -1 : 1) * (gustActive ? 0.95 : 0));
+              ctx.fillStyle = gustActive ? "#7f92a8" : "#4c4054";
+              ctx.fillRect(-21, 0, 42, 58);
+              ctx.strokeStyle = "#d1c099";
+              ctx.strokeRect(-21, 0, 42, 58);
+              ctx.restore();
+            });
+            if (gustActive) {
+              ctx.strokeStyle = "rgba(206, 230, 250, .55)";
+              ctx.lineWidth = 2;
+              for (let i = 0; i < 5; i += 1) {
+                const y = 250 + i * 36;
+                ctx.beginPath();
+                ctx.moveTo(580, y);
+                ctx.quadraticCurveTo(420, y - 25, 260, y + 7);
+                ctx.stroke();
+              }
+            }
+            if (shielding) {
+              ctx.strokeStyle = "rgba(129, 210, 235, .8)";
+              ctx.lineWidth = 3;
+              ctx.strokeRect(283, 183, 234, 299);
+              ctx.fillStyle = "#a8e7f2";
+              ctx.font = "10px Georgia";
+              ctx.textAlign = "center";
+              ctx.fillText("SHIELDED", 400, 193);
+            }
+          }
+
           if (weight.warning) {
             ctx.save();
             ctx.shadowColor = "#ffd76b";
@@ -672,6 +717,18 @@
       return;
     }
     if (state !== State.PLAYING) return;
+    if (level.hazards.includes("drafts")) {
+      const previousGust = gustActive;
+      draftClock = (draftClock + delta) % 7;
+      gustActive = draftClock >= 4.5 && draftClock < 5.8;
+      if (gustActive && !shielding) {
+        tubes.forEach((tube) => {
+          tube.heat = Math.max(0, tube.heat - 1.7 * delta);
+          tube.level = Math.max(0.04, tube.level - 0.12 * delta);
+        });
+      }
+      if (previousGust !== gustActive && gustActive) playTone(190, 0.45, "sawtooth", 0.035, 90);
+    }
     weights.forEach((weight) => {
       if (weight.swinging) {
         const swingAngle = Math.sin(elapsed * 1.15) * 1.18;
@@ -873,6 +930,12 @@
     ctx.fillRect(580, 72, 179, 8);
     ctx.fillStyle = "#e0b664";
     ctx.fillRect(580, 72, 179 * elevationStep / level.requiredSteps, 8);
+    if (level.hazards.includes("drafts")) {
+      const untilGust = draftClock < 4.5 ? 4.5 - draftClock : 7 - draftClock + 4.5;
+      ctx.fillStyle = gustActive ? "#bde6f2" : "#c8bddb";
+      ctx.font = "9px Georgia";
+      ctx.fillText(gustActive ? "DRAFT! · SHIFT TO SHIELD" : `DRAFT IN ${untilGust.toFixed(1)}s · HOLD SHIFT`, 580, 89);
+    }
 
     ctx.fillStyle = "rgba(25, 16, 11, .84)";
     ctx.fillRect(177, 553, 446, 34);
@@ -1036,6 +1099,7 @@
       drawRig();
       drawThermalBleed();
       drawSwingingWeight();
+      drawBelfryDoors();
       drawGauge();
       drawReliefValve();
       drawPendulum();
@@ -1169,12 +1233,14 @@
       handleChime();
     }
     if (event.code === "KeyR" && !event.repeat) activateReliefValve();
+    if ((event.code === "ShiftLeft" || event.code === "ShiftRight") && state === State.PLAYING) shielding = true;
   });
   window.addEventListener("keyup", (event) => {
     if (/^Digit[1-3]$/.test(event.code)) {
       const tube = tubes[Number(event.code.slice(-1)) - 1];
       if (tube) tube.held = false;
     }
+    if (event.code === "ShiftLeft" || event.code === "ShiftRight") shielding = false;
   });
   canvas.addEventListener("click", (event) => {
     if (state === State.MENU) {
@@ -1208,7 +1274,10 @@
   });
   canvas.addEventListener("pointerup", releaseBurners);
   canvas.addEventListener("pointercancel", releaseBurners);
-  window.addEventListener("blur", releaseBurners);
+  window.addEventListener("blur", () => {
+    releaseBurners();
+    shielding = false;
+  });
 
   requestAnimationFrame(frame);
 })();

@@ -19,6 +19,7 @@ because browsers require a user gesture before starting Web Audio.
 - **Space** or click away from a burner: sound the chime.
 - **R** or click the relief valve above the instrument: vent pressure and cool
   the columns slightly.
+- **Hold Shift** in Level 4: brace the rig against the belfry cross-drafts.
 
 The required node alternates after each successful capture. Bring its amber
 liquid into the green calibration line, then chime while the pendulum is inside
